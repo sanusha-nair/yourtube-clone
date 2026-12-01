@@ -6,12 +6,12 @@ import { getAuth, GoogleAuthProvider } from "firebase/auth";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyCyxbdclt2ocA5zgE-MDy1ndYIFqVMAr30",
-  authDomain: "yourtube-8cda9.firebaseapp.com",
-  projectId: "yourtube-8cda9",
-  storageBucket: "yourtube-8cda9.firebasestorage.app",
-  messagingSenderId: "921641878423",
-  appId: "1:921641878423:web:0d65801eebaf2b25f03ad2",
+  apiKey: "AIzaSyDQlTEZGPUxg8GeT-TJmlpGCY1_isIATtA",
+  authDomain: "yourtube-7538f.firebaseapp.com",
+  projectId: "yourtube-7538f",
+  storageBucket: "yourtube-7538f.firebasestorage.app",
+  messagingSenderId: "440128155366",
+  appId: "1:440128155366:web:e4e9d7016c4925ff4fd527",
 };
 
 // Initialize Firebase

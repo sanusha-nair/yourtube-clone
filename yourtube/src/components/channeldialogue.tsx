@@ -21,26 +21,25 @@ const Channeldialogue = ({ isopen, onclose, channeldata, mode }: any) => {
   const [formData, setFormData] = useState({
     name: "",
     description: "",
+    location: "",
+    preferredLanguage: "English",
   });
 
   const [isSubmitting, setisSubmitting] = useState(false);
 
   useEffect(() => {
-    if (channeldata && mode === "edit") {
-      setFormData({
-        name: channeldata.channelname || channeldata.name || "",
-        description: channeldata.description || "",
-      });
-    } else {
-      setFormData({
-        name: user?.channelname || user?.name || "",
-        description: user?.description || "",
-      });
-    }
+    const data = channeldata && mode === "edit" ? channeldata : user;
+
+    setFormData({
+      name: data?.channelname || data?.name || "",
+      description: data?.description || "",
+      location: data?.location || "",
+      preferredLanguage: data?.preferredLanguage || "English",
+    });
   }, [channeldata, mode, user]);
 
   const handleChange = (
-    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -49,16 +48,15 @@ const Channeldialogue = ({ isopen, onclose, channeldata, mode }: any) => {
   const handlesubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    if (!user?._id) {
-      console.log("User not found");
-      return;
-    }
+    if (!user?._id) return;
 
     setisSubmitting(true);
 
     const payload = {
       channelname: formData.name,
       description: formData.description,
+      location: formData.location,
+      preferredLanguage: formData.preferredLanguage,
     };
 
     try {
@@ -67,17 +65,9 @@ const Channeldialogue = ({ isopen, onclose, channeldata, mode }: any) => {
         payload,
       );
 
-      console.log("UPDATED USER:", response.data);
-
       login(response.data);
 
-      setFormData({
-        name: "",
-        description: "",
-      });
-
       onclose();
-
       router.push(`/channel/${user._id}`);
     } catch (error: any) {
       console.log("UPDATE ERROR:", error.response?.data || error.message);
@@ -88,14 +78,14 @@ const Channeldialogue = ({ isopen, onclose, channeldata, mode }: any) => {
 
   return (
     <Dialog open={isopen} onOpenChange={onclose}>
-      <DialogContent className="sm:max-w-md md:max-w-lg">
+      <DialogContent className="sm:max-w-md md:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {mode === "create" ? "Create your channel" : "Edit your channel"}
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handlesubmit} className="space-y-6">
+        <form onSubmit={handlesubmit} className="space-y-5">
           <div className="space-y-2">
             <Label htmlFor="name">Channel Name</Label>
             <Input
@@ -119,17 +109,50 @@ const Channeldialogue = ({ isopen, onclose, channeldata, mode }: any) => {
             />
           </div>
 
+          <div className="space-y-2">
+            <Label htmlFor="location">Your City / Location</Label>
+            <Input
+              id="location"
+              name="location"
+              value={formData.location}
+              onChange={handleChange}
+              placeholder="Enter your city"
+              maxLength={100}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="preferredLanguage">Preferred Language</Label>
+            <select
+              id="preferredLanguage"
+              name="preferredLanguage"
+              value={formData.preferredLanguage}
+              onChange={handleChange}
+              className="w-full h-10 rounded-md border bg-background px-3 text-sm"
+            >
+              <option value="English">English</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Tamil">Tamil</option>
+              <option value="Telugu">Telugu</option>
+              <option value="Malayalam">Malayalam</option>
+              <option value="Kannada">Kannada</option>
+              <option value="Bengali">Bengali</option>
+              <option value="Marathi">Marathi</option>
+              <option value="Spanish">Spanish</option>
+              <option value="French">French</option>
+              <option value="German">German</option>
+              <option value="Arabic">Arabic</option>
+              <option value="Japanese">Japanese</option>
+            </select>
+          </div>
+
           <DialogFooter className="flex justify-between sm:justify-between">
             <Button type="button" variant="outline" onClick={onclose}>
               Cancel
             </Button>
 
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? "Saving..."
-                : mode === "create"
-                  ? "Create Channel"
-                  : "Save Changes"}
+              {isSubmitting ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
         </form>

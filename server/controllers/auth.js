@@ -1,31 +1,48 @@
 
 import mongoose from "mongoose";
 import users from "../Modals/Auth.js";
+import admin from "../config/firebase.js";
 
 export const login = async (req, res) => {
   const { email, name, image } = req.body;
 
   try {
+    const token = req.headers.authorization?.split(" ")[1];
+
+    if (!token) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    const decodedToken = await admin.auth().verifyIdToken(token);
+
+    if (
+      !decodedToken.email ||
+      decodedToken.email !== email ||
+      decodedToken.email_verified !== true
+    ) {
+      return res.status(403).json({ message: "Email verification failed" });
+    }
+
     const existingUser = await users.findOne({ email });
 
     if (!existingUser) {
       const newUser = await users.create({ email, name, image });
       return res.status(201).json({ result: newUser });
-    } else {
-      return res.status(200).json({ result: existingUser });
     }
+
+    return res.status(200).json({ result: existingUser });
   } catch (error) {
     console.error("Login error:", error);
-    return res.status(500).json({ message: "Something went wrong" });
+    return res.status(401).json({ message: "Authentication failed" });
   }
 };
 
 export const updateprofile = async (req, res) => {
   const { id: _id } = req.params;
-  const { channelname, description } = req.body;
+  const { channelname, description, location, preferredLanguage } = req.body;
 
   if (!mongoose.Types.ObjectId.isValid(_id)) {
-    return res.status(500).json({ message: "User unavailable..." });
+    return res.status(400).json({ message: "User unavailable" });
   }
 
   try {
@@ -33,14 +50,20 @@ export const updateprofile = async (req, res) => {
       _id,
       {
         $set: {
-          channelname: channelname,
-          description: description,
+          channelname,
+          description,
+          location,
+          preferredLanguage,
         },
       },
-      { new: true }
+      { new: true, runValidators: true }
     );
 
-    return res.status(201).json(updatedata);
+    if (!updatedata) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    return res.status(200).json(updatedata);
   } catch (error) {
     console.error(error);
     return res.status(500).json({ message: "Something went wrong" });
@@ -113,5 +136,32 @@ export const getsubscriptions = async (req, res) => {
   } catch (error) {
     console.error("Get subscriptions error:", error);
     return res.status(500).json({ message: "Something went wrong" });
+  }
+};
+
+export const searchUsers = async (req, res) => {
+  const { q } = req.query;
+
+  if (!q || !q.trim()) {
+    return res.status(200).json([]);
+  }
+
+  try {
+    const searchText = q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const foundUsers = await users
+      .find({
+        $or: [
+          { name: { $regex: searchText, $options: "i" } },
+          { channelname: { $regex: searchText, $options: "i" } },
+        ],
+      })
+      .select("name channelname image")
+      .limit(10);
+
+    return res.status(200).json(foundUsers);
+  } catch (error) {
+    console.error("User search error:", error);
+    return res.status(500).json({ message: "Unable to search users" });
   }
 };
