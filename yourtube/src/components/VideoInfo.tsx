@@ -19,14 +19,18 @@ const VideoInfo = ({ video }: any) => {
   const [isLiked, setIsLiked] = useState(false);
   const [isDisliked, setIsDisliked] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
-  const { user } = useUser();
   const [isWatchLater, setIsWatchLater] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadMessage, setDownloadMessage] = useState("");
+
+  const { user } = useUser();
 
   useEffect(() => {
     setlikes(video.Like || 0);
     setDislikes(video.Dislike || 0);
     setIsLiked(false);
     setIsDisliked(false);
+    setDownloadMessage("");
   }, [video]);
 
   useEffect(() => {
@@ -130,6 +134,59 @@ const VideoInfo = ({ video }: any) => {
     }
   };
 
+  const handleDownload = async () => {
+    if (!user) {
+      alert("Please login to download this video");
+      return;
+    }
+
+    if (downloading) return;
+
+    try {
+      setDownloading(true);
+      setDownloadMessage("");
+
+      const response = await axiosInstance.get(`/download/${video._id}`, {
+        responseType: "blob",
+      });
+
+      const blob = new Blob([response.data], {
+        type: video.filetype || "video/mp4",
+      });
+
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = video.filename || "video.mp4";
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      setTimeout(() => {
+        window.URL.revokeObjectURL(url);
+      }, 1000);
+
+      setDownloadMessage("Download started");
+    } catch (error: any) {
+      if (error.response?.data instanceof Blob) {
+        const errorData = await error.response.data.text();
+
+        try {
+          const parsedError = JSON.parse(errorData);
+          setDownloadMessage(parsedError.message || "Download failed");
+        } catch {
+          setDownloadMessage("Download failed");
+        }
+      } else {
+        setDownloadMessage(error.response?.data?.message || "Download failed");
+      }
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">{video.videotitle}</h1>
@@ -206,9 +263,11 @@ const VideoInfo = ({ video }: any) => {
             variant="ghost"
             size="sm"
             className="bg-gray-100 rounded-full"
+            onClick={handleDownload}
+            disabled={downloading}
           >
             <Download className="w-5 h-5 mr-2" />
-            Download
+            {downloading ? "Downloading..." : "Download"}
           </Button>
 
           <Button
@@ -220,6 +279,10 @@ const VideoInfo = ({ video }: any) => {
           </Button>
         </div>
       </div>
+
+      {downloadMessage && (
+        <p className="text-sm text-gray-600">{downloadMessage}</p>
+      )}
 
       <div className="bg-gray-100 rounded-lg p-4">
         <div className="flex gap-4 text-sm font-medium mb-2">

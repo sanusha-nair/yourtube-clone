@@ -18,6 +18,7 @@ export default function VideoCard({ video }: VideoCardProps) {
                 : `${process.env.NEXT_PUBLIC_BACKEND_URL}/${video?.filepath?.replace(/\\/g, "/")}`
             }
           />
+
           <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1 rounded">
             10:24
           </div>
@@ -32,7 +33,9 @@ export default function VideoCard({ video }: VideoCardProps) {
             <h3 className="font-medium text-sm line-clamp-2 group-hover:text-blue-600">
               {video?.videotitle}
             </h3>
+
             <p className="text-sm text-gray-600 mt-1">{video?.videochanel}</p>
+
             <p className="text-sm text-gray-600">
               {video?.views?.toLocaleString() || 0} views •{" "}
               {video?.createdAt
