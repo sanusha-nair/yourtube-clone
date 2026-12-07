@@ -69,9 +69,9 @@ export const getallvideo = async (req, res) => {
     const user = await syncSubscription(req.user._id);
 
     const filter =
-      user.subscriptionPlan === "Free"
-        ? { isPremium: false }
-        : {};
+  user.subscriptionPlan === "Free"
+    ? { isPremium: { $ne: true } }
+    : {};
 
     const files = await video.find(filter);
 
