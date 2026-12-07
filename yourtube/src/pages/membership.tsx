@@ -453,18 +453,13 @@ export default function Membership() {
 
               <button
                 onClick={() => handlePurchase(plan.name)}
-                disabled={
-                  syncing ||
-                  cancelling ||
-                  loadingPlan !== "" ||
-                  (isActive && user?.subscriptionPlan === plan.name)
-                }
+                disabled={syncing || cancelling || loadingPlan !== ""}
                 className="w-full mt-6 rounded-lg bg-blue-600 text-white py-3 hover:bg-blue-700 disabled:opacity-50"
               >
                 {loadingPlan === plan.name
                   ? "Processing..."
                   : isActive && user?.subscriptionPlan === plan.name
-                    ? "Current Plan"
+                    ? "Renew"
                     : isActive
                       ? "Schedule Plan Change"
                       : "Get Started"}
