@@ -1,20 +1,22 @@
 
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
 export const sendEmail = async (to, subject, html, attachments = []) => {
-  const resend = new Resend(process.env.RESEND_API_KEY);
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: process.env.GMAIL_USER,
+      pass: process.env.GMAIL_APP_PASSWORD,
+    },
+  });
 
-  const { data, error } = await resend.emails.send({
-    from: "YourTube <onboarding@resend.dev>",
+  const info = await transporter.sendMail({
+    from: `"YourTube" <${process.env.GMAIL_USER}>`,
     to,
     subject,
     html,
     attachments,
   });
 
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return data;
+  return info;
 };
