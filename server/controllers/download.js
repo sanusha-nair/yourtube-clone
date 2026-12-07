@@ -7,7 +7,7 @@ import downloadlock from "../Modals/downloadlock.js";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { randomUUID } from "node:crypto";
-
+import { syncSubscription } from "./subscription.js";
 const downloadLimits = {
   Free: { daily: 1, monthly: 20 },
   Bronze: { daily: 5, monthly: 100 },
@@ -284,7 +284,7 @@ export const downloadVideo = async (req, res) => {
   let lockToken = null;
 
   try {
-    const currentUser = await users.findById(userId);
+    const currentUser = await syncSubscription(userId);
 
     if (!currentUser) {
       return res.status(404).json({
@@ -539,7 +539,7 @@ export const getDownloadHistory = async (req, res) => {
 
 export const getDownloadQuota = async (req, res) => {
   try {
-    const currentUser = await users.findById(req.user._id);
+    const currentUser = await syncSubscription(req.user._id);
 
     if (!currentUser) {
       return res.status(404).json({
@@ -549,7 +549,7 @@ export const getDownloadQuota = async (req, res) => {
 
     await recoverStalePendingDownloads(req.user._id);
 
-    const updatedUser = await users.findById(req.user._id);
+    const updatedUser = await syncSubscription(req.user._id);
 
     const now = new Date();
     const plan = updatedUser.subscriptionPlan || "Free";

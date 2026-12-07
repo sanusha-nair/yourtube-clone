@@ -12,67 +12,87 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [videoTitle, setVideoTitle] = useState("");
+  const [isPremium, setIsPremium] = useState(false);
   const [uploadComplete, setUploadComplete] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+
   const handlefilechange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
+
     if (files && files.length > 0) {
       const file = files[0];
+
       if (!file.type.startsWith("video/")) {
         toast.error("Please upload a valid video file.");
         return;
       }
+
       if (file.size > 100 * 1024 * 1024) {
         toast.error("File size exceeds 100MB limit.");
         return;
       }
+
       setVideoFile(file);
-      const filename = file.name;
+
       if (!videoTitle) {
-        setVideoTitle(filename);
+        setVideoTitle(file.name);
       }
     }
   };
+
   const resetForm = () => {
     setVideoFile(null);
     setVideoTitle("");
+    setIsPremium(false);
     setIsUploading(false);
     setUploadProgress(0);
     setUploadComplete(false);
+
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
   };
+
   const cancelUpload = () => {
     if (isUploading) {
-      toast.error("Your video upload has been cancelled");
+      toast.error("Your video upload cannot be cancelled once started.");
     }
   };
+
   const handleUpload = async () => {
     if (!videoFile || !videoTitle.trim()) {
       toast.error("Please provide file and title");
       return;
     }
+
     const formdata = new FormData();
+
     formdata.append("file", videoFile);
     formdata.append("videotitle", videoTitle);
     formdata.append("videochanel", channelName);
     formdata.append("uploader", channelId);
-    console.log(formdata);
+    formdata.append("isPremium", String(isPremium));
+
     try {
       setIsUploading(true);
       setUploadProgress(0);
-      const res = await axiosInstance.post("/video/upload", formdata, {
+
+      await axiosInstance.post("/video/upload", formdata, {
         headers: {
-          "Content-Type": "multipart/form-data", // ✅ MUST for FormData
+          "Content-Type": "multipart/form-data",
         },
-        onUploadProgress: (progresEvent: any) => {
-          const progress = Math.round(
-            (progresEvent.loaded * 100) / progresEvent.total,
-          );
-          setUploadProgress(progress);
+        onUploadProgress: (progressEvent: any) => {
+          if (progressEvent.total) {
+            const progress = Math.round(
+              (progressEvent.loaded * 100) / progressEvent.total,
+            );
+
+            setUploadProgress(progress);
+          }
         },
       });
+
       toast.success("Upload successfully");
       resetForm();
       onUploadSuccess?.();
@@ -83,6 +103,7 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
       setIsUploading(false);
     }
   };
+
   return (
     <div className="bg-gray-50 rounded-lg p-6">
       <h2 className="text-xl font-semibold mb-4">Upload a video</h2>
@@ -94,15 +115,19 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload className="w-12 h-12 mx-auto text-gray-400 mb-2" />
+
             <p className="text-lg font-medium">
               Drag and drop video files to upload
             </p>
+
             <p className="text-sm text-gray-500 mt-1">
               or click to select files
             </p>
+
             <p className="text-xs text-gray-400 mt-4">
               MP4, WebM, MOV or AVI • Up to 100MB
             </p>
+
             <input
               type="file"
               ref={fileInputRef}
@@ -117,17 +142,21 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
               <div className="bg-blue-100 p-2 rounded-md">
                 <FileVideo className="w-6 h-6 text-blue-600" />
               </div>
+
               <div className="flex-1 min-w-0">
                 <p className="font-medium truncate">{videoFile.name}</p>
+
                 <p className="text-sm text-gray-500">
                   {(videoFile.size / (1024 * 1024)).toFixed(2)} MB
                 </p>
               </div>
+
               {!isUploading && (
                 <Button variant="ghost" size="icon" onClick={cancelUpload}>
                   <X className="w-5 h-5" />
                 </Button>
               )}
+
               {uploadComplete && (
                 <div className="bg-green-100 p-1 rounded-full">
                   <Check className="w-5 h-5 text-green-600" />
@@ -138,6 +167,7 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
             <div className="space-y-3">
               <div>
                 <Label htmlFor="title">Title (required)</Label>
+
                 <Input
                   id="title"
                   value={videoTitle}
@@ -147,6 +177,23 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
                   className="mt-1"
                 />
               </div>
+
+              <label className="flex items-center gap-3 p-3 bg-white border rounded-lg cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isPremium}
+                  onChange={(e) => setIsPremium(e.target.checked)}
+                  disabled={isUploading}
+                  className="w-4 h-4"
+                />
+
+                <div>
+                  <p className="font-medium">Premium video</p>
+                  <p className="text-sm text-gray-500">
+                    Only eligible paid members can watch this video.
+                  </p>
+                </div>
+              </label>
             </div>
 
             {isUploading && (
@@ -155,6 +202,7 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
                   <span>Uploading...</span>
                   <span>{uploadProgress}%</span>
                 </div>
+
                 <Progress value={uploadProgress} className="h-2" />
               </div>
             )}
@@ -162,14 +210,13 @@ const VideoUploader = ({ channelId, channelName, onUploadSuccess }: any) => {
             <div className="flex justify-end gap-3">
               {!uploadComplete && (
                 <>
-                  <Button onClick={cancelUpload} disabled={uploadComplete}>
+                  <Button onClick={cancelUpload} disabled={isUploading}>
                     Cancel
                   </Button>
+
                   <Button
                     onClick={handleUpload}
-                    disabled={
-                      isUploading || !videoTitle.trim() || uploadComplete
-                    }
+                    disabled={isUploading || !videoTitle.trim()}
                   >
                     {isUploading ? "Uploading..." : "Upload"}
                   </Button>
