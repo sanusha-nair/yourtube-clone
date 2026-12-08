@@ -22,13 +22,11 @@ const Index = () => {
 
       try {
         const res = await axiosInstance.get("/video/getall");
-
         const allVideos = res.data || [];
 
         const currentVideo = allVideos.find((vid: any) => vid._id === id);
 
         setSelectedVideo(currentVideo || null);
-
         setRelatedVideos(allVideos.filter((vid: any) => vid._id !== id));
       } catch (error) {
         console.error("Error fetching video:", error);
@@ -43,15 +41,23 @@ const Index = () => {
   }, [id, router.isReady]);
 
   if (loading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="min-h-screen bg-background text-foreground p-4">
+        Loading...
+      </div>
+    );
   }
 
   if (!selectedVideo) {
-    return <div>Video not found or you don't have access to it.</div>;
+    return (
+      <div className="min-h-screen bg-background text-foreground p-4">
+        Video not found or you don't have access to it.
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-background text-foreground">
       <div className="max-w-7xl mx-auto p-4">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-4">

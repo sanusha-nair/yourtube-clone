@@ -105,13 +105,8 @@ const VideoInfo = ({ video }: any) => {
     }
   };
 
-  const handleLike = () => {
-    handleReaction("like");
-  };
-
-  const handleDislike = () => {
-    handleReaction("dislike");
-  };
+  const handleLike = () => handleReaction("like");
+  const handleDislike = () => handleReaction("dislike");
 
   const handleWatchLater = async () => {
     if (!user) {
@@ -188,25 +183,29 @@ const VideoInfo = ({ video }: any) => {
   };
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{video.videotitle}</h1>
+    <div className="space-y-4 text-foreground">
+      <h1 className="text-xl font-semibold text-foreground">
+        {video.videotitle}
+      </h1>
 
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Avatar className="w-10 h-10">
-            <AvatarFallback>{video.videochanel?.[0] || "U"}</AvatarFallback>
+            <AvatarFallback className="bg-secondary text-secondary-foreground">
+              {video.videochanel?.[0] || "U"}
+            </AvatarFallback>
           </Avatar>
 
           <div>
-            <h3 className="font-medium">{video.videochanel}</h3>
-            <p className="text-sm text-gray-600">1.2M subscribers</p>
+            <h3 className="font-medium text-foreground">{video.videochanel}</h3>
+            <p className="text-sm text-muted-foreground">1.2M subscribers</p>
           </div>
 
           <Button className="ml-4">Subscribe</Button>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center bg-gray-100 rounded-full">
+          <div className="flex items-center bg-secondary text-secondary-foreground rounded-full">
             <Button
               variant="ghost"
               size="sm"
@@ -214,14 +213,12 @@ const VideoInfo = ({ video }: any) => {
               onClick={handleLike}
             >
               <ThumbsUp
-                className={`w-5 h-5 mr-2 ${
-                  isLiked ? "fill-black text-black" : ""
-                }`}
+                className={`w-5 h-5 mr-2 ${isLiked ? "fill-current" : ""}`}
               />
               {likes.toLocaleString()}
             </Button>
 
-            <div className="w-px h-6 bg-gray-300" />
+            <div className="w-px h-6 bg-border" />
 
             <Button
               variant="ghost"
@@ -230,9 +227,7 @@ const VideoInfo = ({ video }: any) => {
               onClick={handleDislike}
             >
               <ThumbsDown
-                className={`w-5 h-5 mr-2 ${
-                  isDisliked ? "fill-black text-black" : ""
-                }`}
+                className={`w-5 h-5 mr-2 ${isDisliked ? "fill-current" : ""}`}
               />
               {dislikes.toLocaleString()}
             </Button>
@@ -241,7 +236,7 @@ const VideoInfo = ({ video }: any) => {
           <Button
             variant="ghost"
             size="sm"
-            className={`bg-gray-100 rounded-full ${
+            className={`bg-secondary text-secondary-foreground hover:bg-accent rounded-full ${
               isWatchLater ? "text-primary" : ""
             }`}
             onClick={handleWatchLater}
@@ -253,7 +248,7 @@ const VideoInfo = ({ video }: any) => {
           <Button
             variant="ghost"
             size="sm"
-            className="bg-gray-100 rounded-full"
+            className="bg-secondary text-secondary-foreground hover:bg-accent rounded-full"
           >
             <Share className="w-5 h-5 mr-2" />
             Share
@@ -262,7 +257,7 @@ const VideoInfo = ({ video }: any) => {
           <Button
             variant="ghost"
             size="sm"
-            className="bg-gray-100 rounded-full"
+            className="bg-secondary text-secondary-foreground hover:bg-accent rounded-full"
             onClick={handleDownload}
             disabled={downloading}
           >
@@ -273,7 +268,7 @@ const VideoInfo = ({ video }: any) => {
           <Button
             variant="ghost"
             size="icon"
-            className="bg-gray-100 rounded-full"
+            className="bg-secondary text-secondary-foreground hover:bg-accent rounded-full"
           >
             <MoreHorizontal className="w-5 h-5" />
           </Button>
@@ -281,10 +276,10 @@ const VideoInfo = ({ video }: any) => {
       </div>
 
       {downloadMessage && (
-        <p className="text-sm text-gray-600">{downloadMessage}</p>
+        <p className="text-sm text-muted-foreground">{downloadMessage}</p>
       )}
 
-      <div className="bg-gray-100 rounded-lg p-4">
+      <div className="bg-secondary text-secondary-foreground rounded-lg p-4">
         <div className="flex gap-4 text-sm font-medium mb-2">
           <span>{(video.views || 0).toLocaleString()} views</span>
           <span>{formatDistanceToNow(new Date(video.createdAt))} ago</span>

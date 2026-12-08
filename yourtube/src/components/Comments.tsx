@@ -108,21 +108,11 @@ const Comments = ({ videoId }: any) => {
 
     searchUsers();
   }, [mentionQuery]);
+
   const handleSubmitComment = async () => {
-    console.log("NEW COMMENT:", newComment);
-    console.log("EDITING COMMENT ID:", editingCommentId);
-    console.trace("POST COMMENT CALLED");
-    console.trace("WHO CALLED handleSubmitComment?");
-    if (isSubmitting) return;
-    if (!user || !newComment.trim()) return;
+    if (isSubmitting || !user || !newComment.trim()) return;
 
     setIsSubmitting(true);
-
-    console.log("POST COMMENT HANDLER TRIGGERED");
-    if (!user || !newComment.trim()) return;
-
-    setIsSubmitting(true);
-    console.log("EDIT HANDLER TRIGGERED", comments, editText);
 
     try {
       await axiosInstance.post("/comment/postcomment", {
@@ -139,10 +129,7 @@ const Comments = ({ videoId }: any) => {
       setMentionUsers([]);
     } catch (error: any) {
       console.error("Error adding comment:", error);
-
-      const message = error.response?.data?.message || "Unable to post comment";
-
-      alert(message);
+      alert(error.response?.data?.message || "Unable to post comment");
     } finally {
       setIsSubmitting(false);
     }
@@ -319,27 +306,29 @@ const Comments = ({ videoId }: any) => {
       >
         <Avatar className="w-10 h-10">
           <AvatarImage src={comment.userid?.image || ""} />
-          <AvatarFallback>{comment.userid?.name?.[0] || "U"}</AvatarFallback>
+          <AvatarFallback className="bg-secondary text-secondary-foreground">
+            {comment.userid?.name?.[0] || "U"}
+          </AvatarFallback>
         </Avatar>
 
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="font-medium text-sm">
+            <span className="font-medium text-sm text-foreground">
               {comment.userid?.name || comment.usercommented}
             </span>
 
             {comment.userid?.location && (
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-muted-foreground">
                 • {comment.userid.location}
               </span>
             )}
 
-            <span className="text-xs text-gray-600">
+            <span className="text-xs text-muted-foreground">
               {formatDistanceToNow(new Date(comment.commentedon))} ago
             </span>
 
             {comment.isEdited && (
-              <span className="text-xs text-gray-500">(edited)</span>
+              <span className="text-xs text-muted-foreground">(edited)</span>
             )}
           </div>
 
@@ -348,6 +337,7 @@ const Comments = ({ videoId }: any) => {
               <Textarea
                 value={editText}
                 onChange={(e) => setEditText(e.target.value)}
+                className="bg-background text-foreground border-border"
               />
 
               <div className="flex gap-2 justify-end">
@@ -371,12 +361,12 @@ const Comments = ({ videoId }: any) => {
             </div>
           ) : (
             <>
-              <p className="text-sm">
+              <p className="text-sm text-foreground">
                 {(translatedComments[comment._id] || comment.commentbody)
                   .split(/(@[^\s]+)/g)
                   .map((part, index) =>
                     part.startsWith("@") ? (
-                      <span key={index} className="text-blue-600 font-medium">
+                      <span key={index} className="text-blue-500 font-medium">
                         {part}
                       </span>
                     ) : (
@@ -388,7 +378,7 @@ const Comments = ({ videoId }: any) => {
               <div className="mt-2">
                 {translatedComments[comment._id] ? (
                   <button
-                    className="text-xs text-blue-600 hover:underline"
+                    className="text-xs text-blue-500 hover:underline"
                     onClick={() =>
                       setTranslatedComments((prev) => {
                         const updated = { ...prev };
@@ -401,7 +391,7 @@ const Comments = ({ videoId }: any) => {
                   </button>
                 ) : (
                   <button
-                    className="text-xs text-blue-600 hover:underline"
+                    className="text-xs text-blue-500 hover:underline"
                     disabled={translatingId === comment._id}
                     onClick={() => handleTranslate(comment._id)}
                   >
@@ -415,7 +405,7 @@ const Comments = ({ videoId }: any) => {
               {comment.editHistory && comment.editHistory.length > 0 && (
                 <div className="mt-2">
                   <button
-                    className="text-xs text-blue-600 hover:underline"
+                    className="text-xs text-blue-500 hover:underline"
                     onClick={() =>
                       setShowHistoryId(
                         showHistoryId === comment._id ? null : comment._id,
@@ -428,14 +418,17 @@ const Comments = ({ videoId }: any) => {
                   </button>
 
                   {showHistoryId === comment._id && (
-                    <div className="mt-2 p-3 bg-gray-100 rounded-md space-y-3">
+                    <div className="mt-2 p-3 bg-secondary text-secondary-foreground rounded-md space-y-3">
                       <p className="text-sm font-medium">Previous versions</p>
 
                       {comment.editHistory.map((history, index) => (
-                        <div key={index} className="border-b pb-2">
+                        <div
+                          key={index}
+                          className="border-b border-border pb-2"
+                        >
                           <p className="text-sm">{history.previousText}</p>
 
-                          <p className="text-xs text-gray-500 mt-1">
+                          <p className="text-xs text-muted-foreground mt-1">
                             Edited{" "}
                             {formatDistanceToNow(new Date(history.editedAt))}{" "}
                             ago
@@ -453,8 +446,8 @@ const Comments = ({ videoId }: any) => {
                   onClick={() => handleReaction(comment._id, "like")}
                   className={`flex items-center gap-1 text-sm cursor-pointer ${
                     comment.likes?.includes(user?._id)
-                      ? "text-blue-600"
-                      : "text-gray-700"
+                      ? "text-blue-500"
+                      : "text-muted-foreground"
                   }`}
                 >
                   <ThumbsUp size={17} />
@@ -466,8 +459,8 @@ const Comments = ({ videoId }: any) => {
                   onClick={() => handleReaction(comment._id, "dislike")}
                   className={`flex items-center gap-1 text-sm cursor-pointer ${
                     comment.dislikes?.includes(user?._id)
-                      ? "text-blue-600"
-                      : "text-gray-700"
+                      ? "text-blue-500"
+                      : "text-muted-foreground"
                   }`}
                 >
                   <ThumbsDown size={17} />
@@ -476,7 +469,7 @@ const Comments = ({ videoId }: any) => {
               </div>
 
               {canEditOrDelete && (
-                <div className="flex gap-2 mt-2 text-sm text-gray-500">
+                <div className="flex gap-2 mt-2 text-sm text-muted-foreground">
                   <button onClick={() => handleEdit(comment)}>Edit</button>
 
                   <button onClick={() => handleDelete(comment._id)}>
@@ -488,7 +481,7 @@ const Comments = ({ videoId }: any) => {
               <div className="flex items-center gap-3 mt-2">
                 {user && (
                   <button
-                    className="text-sm text-gray-500 hover:text-blue-600"
+                    className="text-sm text-muted-foreground hover:text-blue-500"
                     onClick={() => {
                       setReplyToId(comment._id);
                       setReplyText("");
@@ -500,7 +493,7 @@ const Comments = ({ videoId }: any) => {
 
                 {user && (
                   <button
-                    className="text-sm text-gray-500 hover:text-blue-600"
+                    className="text-sm text-muted-foreground hover:text-blue-500"
                     onClick={() => {
                       setReportingCommentId(
                         reportingCommentId === comment._id ? null : comment._id,
@@ -513,15 +506,13 @@ const Comments = ({ videoId }: any) => {
               </div>
 
               {reportingCommentId === comment._id && (
-                <div className="mt-3 space-y-3 rounded-lg border border-gray-300 bg-white p-4 text-black shadow-sm">
-                  <p className="text-sm font-medium text-black">
-                    Report this comment
-                  </p>
+                <div className="mt-3 space-y-3 rounded-lg border border-border bg-card text-card-foreground p-4 shadow-sm">
+                  <p className="text-sm font-medium">Report this comment</p>
 
                   <select
                     value={reportReason}
                     onChange={(e) => setReportReason(e.target.value)}
-                    className="w-full rounded-md border border-gray-300 bg-white p-2 text-sm text-black"
+                    className="w-full rounded-md border border-border bg-background text-foreground p-2 text-sm"
                   >
                     <option value="Spam">Spam</option>
                     <option value="Harassment">Harassment</option>
@@ -538,7 +529,7 @@ const Comments = ({ videoId }: any) => {
                     value={reportDetails}
                     onChange={(e) => setReportDetails(e.target.value)}
                     maxLength={500}
-                    className="bg-white text-black border-gray-300"
+                    className="bg-background text-foreground border-border"
                   />
 
                   <div className="flex gap-2">
@@ -552,7 +543,7 @@ const Comments = ({ videoId }: any) => {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="bg-white text-black border-gray-300 hover:bg-gray-100 hover:text-black"
+                      className="bg-background text-foreground border-border hover:bg-accent"
                       onClick={() => {
                         setReportingCommentId(null);
                         setReportDetails("");
@@ -571,6 +562,7 @@ const Comments = ({ videoId }: any) => {
                     placeholder="Write a reply..."
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
+                    className="bg-background text-foreground border-border"
                   />
 
                   <div className="flex gap-2">
@@ -609,7 +601,9 @@ const Comments = ({ videoId }: any) => {
   };
 
   if (loading) {
-    return <div>Loading comments...</div>;
+    return (
+      <div className="bg-background text-foreground">Loading comments...</div>
+    );
   }
 
   const parentComments = comments
@@ -633,9 +627,7 @@ const Comments = ({ videoId }: any) => {
 
       if (sortBy === "relevant") {
         const scoreA = (a.likes?.length || 0) - (a.dislikes?.length || 0);
-
         const scoreB = (b.likes?.length || 0) - (b.dislikes?.length || 0);
-
         return scoreB - scoreA;
       }
 
@@ -643,14 +635,16 @@ const Comments = ({ videoId }: any) => {
     });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 bg-background text-foreground">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <h2 className="text-xl font-semibold">{comments.length} Comments</h2>
+        <h2 className="text-xl font-semibold text-foreground">
+          {comments.length} Comments
+        </h2>
 
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value)}
-          className="border border-gray-300 rounded-md px-3 py-2 text-sm bg-white text-black outline-none cursor-pointer"
+          className="border border-border rounded-md px-3 py-2 text-sm bg-background text-foreground outline-none cursor-pointer"
         >
           <option value="newest">Newest first</option>
           <option value="oldest">Oldest first</option>
@@ -663,7 +657,9 @@ const Comments = ({ videoId }: any) => {
         <div className="flex gap-4">
           <Avatar className="w-10 h-10">
             <AvatarImage src={user.image || ""} />
-            <AvatarFallback>{user.name?.[0] || "U"}</AvatarFallback>
+            <AvatarFallback className="bg-secondary text-secondary-foreground">
+              {user.name?.[0] || "U"}
+            </AvatarFallback>
           </Avatar>
 
           <div className="flex-1 space-y-2">
@@ -683,16 +679,16 @@ const Comments = ({ videoId }: any) => {
                   setMentionQuery(null);
                 }
               }}
-              className="min-h-[80px] resize-none border-0 border-b-2 rounded-none focus-visible:ring-0"
+              className="min-h-[80px] resize-none border-0 border-b-2 border-border rounded-none bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-0"
             />
 
             {mentionQuery !== null && mentionUsers.length > 0 && (
-              <div className="border rounded-md shadow-md bg-white text-black max-h-48 overflow-y-auto">
+              <div className="border border-border rounded-md shadow-md bg-popover text-popover-foreground max-h-48 overflow-y-auto">
                 {mentionUsers.map((mentionedUser) => (
                   <button
                     type="button"
                     key={mentionedUser._id}
-                    className="flex items-center gap-3 w-full p-2 hover:bg-gray-100 text-left"
+                    className="flex items-center gap-3 w-full p-2 hover:bg-accent text-left"
                     onClick={() => {
                       const words = newComment.split(/\s/);
 
@@ -716,7 +712,7 @@ const Comments = ({ videoId }: any) => {
                         {mentionedUser.channelname || mentionedUser.name}
                       </p>
 
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-muted-foreground">
                         {mentionedUser.name}
                       </p>
                     </div>
@@ -740,9 +736,7 @@ const Comments = ({ videoId }: any) => {
 
               <Button
                 type="button"
-                onClick={() => {
-                  handleSubmitComment();
-                }}
+                onClick={handleSubmitComment}
                 disabled={!newComment.trim() || isSubmitting}
               >
                 {isSubmitting ? "Posting..." : "Comment"}
@@ -751,12 +745,14 @@ const Comments = ({ videoId }: any) => {
           </div>
         </div>
       ) : (
-        <p className="text-sm text-gray-600">Sign in to add a comment.</p>
+        <p className="text-sm text-muted-foreground">
+          Sign in to add a comment.
+        </p>
       )}
 
       <div className="space-y-4">
         {parentComments.length === 0 ? (
-          <p className="text-sm text-gray-500 italic">
+          <p className="text-sm text-muted-foreground italic">
             No comments yet. Be the first to comment!
           </p>
         ) : (
