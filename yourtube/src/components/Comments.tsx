@@ -445,7 +445,7 @@ const Comments = ({ videoId }: any) => {
                   type="button"
                   onClick={() => handleReaction(comment._id, "like")}
                   className={`flex items-center gap-1 text-sm cursor-pointer ${
-                    comment.likes?.includes(user?._id)
+                    comment.likes?.includes(user?._id || "")
                       ? "text-blue-500"
                       : "text-muted-foreground"
                   }`}
@@ -458,7 +458,7 @@ const Comments = ({ videoId }: any) => {
                   type="button"
                   onClick={() => handleReaction(comment._id, "dislike")}
                   className={`flex items-center gap-1 text-sm cursor-pointer ${
-                    comment.dislikes?.includes(user?._id)
+                    comment.dislikes?.includes(user?._id || "")
                       ? "text-blue-500"
                       : "text-muted-foreground"
                   }`}
