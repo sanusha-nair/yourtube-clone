@@ -59,6 +59,15 @@ const userschema = mongoose.Schema({
     type: Date,
     default: Date.now,
   },
+  themePreference: {
+  type: String,
+  enum: ["light", "dark", null],
+  default: null,
+},
+themeManuallySet: {
+  type: Boolean,
+  default: false,
+},
 
   joinedon: { type: Date, default: Date.now },
 });

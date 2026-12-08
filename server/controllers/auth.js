@@ -2,10 +2,11 @@
 import mongoose from "mongoose";
 import users from "../Modals/Auth.js";
 import admin from "../config/firebase.js";
+import LoginActivity from "../Modals/LoginActivity.js";
+import { UAParser } from "ua-parser-js";
 
 export const login = async (req, res) => {
-  const { email, name, image } = req.body;
-
+  
   try {
     const token = req.headers.authorization?.split(" ")[1];
 
@@ -15,47 +16,132 @@ export const login = async (req, res) => {
 
     const decodedToken = await admin.auth().verifyIdToken(token);
 
-    if (
-      !decodedToken.email ||
-      decodedToken.email !== email ||
-      decodedToken.email_verified !== true
-    ) {
-      return res.status(403).json({ message: "Email verification failed" });
+    if (!decodedToken.email || !decodedToken.email_verified) {
+      return res.status(401).json({ message: "Verified email required" });
     }
 
-    const existingUser = await users.findOne({ email });
+    let user = await users.findOne({ email: decodedToken.email });
 
-    if (!existingUser) {
-      const newUser = await users.create({ email, name, image });
-      return res.status(201).json({ result: newUser });
+    if (!user) {
+      user = await users.create({
+        email: decodedToken.email,
+        name: decodedToken.name,
+        image: decodedToken.picture || "",
+      });
     }
 
-    return res.status(200).json({ result: existingUser });
+    const userAgent = req.headers["user-agent"] || "";
+    const parser = new UAParser(userAgent);
+    const deviceInfo = parser.getResult();
+
+    let ipAddress = req.ip || "";
+
+    if (ipAddress.startsWith("::ffff:")) {
+      ipAddress = ipAddress.substring(7);
+    }
+
+    let deviceType = "Unknown";
+
+    if (deviceInfo.device.type === "mobile") {
+      deviceType = "Mobile";
+    } else if (deviceInfo.device.type === "tablet") {
+      deviceType = "Tablet";
+    } else if (!deviceInfo.device.type || deviceInfo.device.type === "desktop") {
+      deviceType = "Desktop";
+    }
+
+let locationData = {};
+
+try {
+  if (ipAddress && ipAddress !== "::1" && ipAddress !== "127.0.0.1") {
+    const response = await fetch(`https://ipapi.co/${ipAddress}/json/`);
+
+    if (response.ok) {
+      const data = await response.json();
+
+      if (!data.error) {
+        locationData = {
+          city: data.city || "",
+          state: data.region || "",
+          country: data.country_name || "",
+          approximateLocation:
+            data.latitude && data.longitude
+              ? `${data.latitude}, ${data.longitude}`
+              : "",
+        };
+      }
+    }
+  }
+} catch (error) {
+  console.error("Location lookup failed:", error);
+}
+
+    await LoginActivity.create({
+      userId: user._id,
+      ipAddress,
+      browser: deviceInfo.browser.name || "Unknown",
+      browserVersion: deviceInfo.browser.version || "",
+      operatingSystem: deviceInfo.os.name || "Unknown",
+      deviceType,
+      deviceModel: deviceInfo.device.model || "",
+      status: "Success",
+      city: locationData.city || "",
+state: locationData.state || "",
+country: locationData.country || "",
+approximateLocation: locationData.approximateLocation || "",
+    });
+
+    return res.status(200).json({ result: user });
   } catch (error) {
     console.error("Login error:", error);
     return res.status(401).json({ message: "Authentication failed" });
   }
 };
 
+
 export const updateprofile = async (req, res) => {
   const { id: _id } = req.params;
-  const { channelname, description, location, preferredLanguage } = req.body;
+
+  const {
+    channelname,
+    description,
+    location,
+    preferredLanguage,
+    themePreference,
+    themeManuallySet,
+  } = req.body;
 
   if (!mongoose.Types.ObjectId.isValid(_id)) {
     return res.status(400).json({ message: "User unavailable" });
   }
 
+  const updateFields = {};
+
+  if (channelname !== undefined) updateFields.channelname = channelname;
+  if (description !== undefined) updateFields.description = description;
+  if (location !== undefined) updateFields.location = location;
+  if (preferredLanguage !== undefined)
+    updateFields.preferredLanguage = preferredLanguage;
+
+  if (themePreference !== undefined) {
+    if (
+      themePreference !== null &&
+      !["light", "dark"].includes(themePreference)
+    ) {
+      return res.status(400).json({ message: "Invalid theme preference" });
+    }
+
+    updateFields.themePreference = themePreference;
+  }
+
+  if (themeManuallySet !== undefined) {
+    updateFields.themeManuallySet = themeManuallySet;
+  }
+
   try {
     const updatedata = await users.findByIdAndUpdate(
       _id,
-      {
-        $set: {
-          channelname,
-          description,
-          location,
-          preferredLanguage,
-        },
-      },
+      { $set: updateFields },
       { new: true, runValidators: true }
     );
 

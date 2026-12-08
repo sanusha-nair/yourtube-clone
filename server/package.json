@@ -28,6 +28,7 @@
     "nodemon": "^3.1.10",
     "pdfkit": "^0.21.0",
     "razorpay": "^2.9.8",
-    "resend": "^6.42.0"
+    "resend": "^6.42.0",
+    "ua-parser-js": "^2.0.11"
   }
 }
