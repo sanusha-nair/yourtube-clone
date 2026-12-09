@@ -34,7 +34,14 @@ export const login = async (req, res) => {
     const parser = new UAParser(userAgent);
     const deviceInfo = parser.getResult();
 
-    let ipAddress = req.ip || "";
+    let ipAddress =
+  req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+  req.ip ||
+  "";
+
+if (ipAddress.startsWith("::ffff:")) {
+  ipAddress = ipAddress.substring(7);
+}
 
     if (ipAddress.startsWith("::ffff:")) {
       ipAddress = ipAddress.substring(7);
