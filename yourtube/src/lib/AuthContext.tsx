@@ -1,9 +1,4 @@
-
-import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-} from "firebase/auth";
+import { onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
 import {
   createContext,
   useState,
@@ -21,17 +16,25 @@ type User = {
   [key: string]: any;
 };
 
+type PendingOTP = {
+  challengeId: string;
+  emailMasked: string;
+};
+
 type UserContextType = {
   user: User | null;
+  pendingOTP: PendingOTP | null;
   login: (userdata: User) => void;
   logout: () => Promise<void>;
   handlegooglesignin: () => Promise<void>;
+  verifyOTP: (otp: string) => Promise<void>;
 };
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
 export const UserProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [pendingOTP, setPendingOTP] = useState<PendingOTP | null>(null);
 
   const login = (userdata: User) => {
     setUser(userdata);
@@ -40,6 +43,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     setUser(null);
+    setPendingOTP(null);
     localStorage.removeItem("user");
 
     try {
@@ -57,24 +61,52 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const verifyOTP = async (otp: string) => {
+    if (!pendingOTP) {
+      throw new Error("No pending login verification found.");
+    }
+
+    try {
+      const response = await axiosInstance.post("/user/verify-otp", {
+        challengeId: pendingOTP.challengeId,
+        otp,
+      });
+
+      setPendingOTP(null);
+      login(response.data.result);
+    } catch (error) {
+      console.error("OTP verification failed:", error);
+      throw error;
+    }
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseuser) => {
       if (firebaseuser) {
         try {
-          const payload = {
-            email: firebaseuser.email,
-            name: firebaseuser.displayName,
-            image: firebaseuser.photoURL || "https://github.com/shadcn.png",
-          };
+          const response = await axiosInstance.post("/user/login", {});
 
-          const response = await axiosInstance.post("/user/login", payload);
+          if (response.data.requiresOTP) {
+            setPendingOTP({
+              challengeId: response.data.challengeId,
+              emailMasked: response.data.emailMasked,
+            });
+
+            setUser(null);
+            localStorage.removeItem("user");
+            return;
+          }
+
+          setPendingOTP(null);
           login(response.data.result);
         } catch (error) {
           console.error("Backend login error:", error);
+          setPendingOTP(null);
           await logout();
         }
       } else {
         setUser(null);
+        setPendingOTP(null);
         localStorage.removeItem("user");
       }
     });
@@ -84,7 +116,14 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <UserContext.Provider
-      value={{ user, login, logout, handlegooglesignin }}
+      value={{
+        user,
+        pendingOTP,
+        login,
+        logout,
+        handlegooglesignin,
+        verifyOTP,
+      }}
     >
       {children}
     </UserContext.Provider>

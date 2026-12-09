@@ -1,22 +1,29 @@
-
-import nodemailer from "nodemailer";
-
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT) || 587,
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
-
-transporter.verify()
-  .then(() => {
-    console.log("BREVO SMTP CONNECTION SUCCESSFUL");
-  })
-  .catch((error) => {
-    console.error("BREVO SMTP CONNECTION FAILED:", error.message);
+const sendEmail = async ({ to, subject, html }) => {
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      "accept": "application/json",
+      "api-key": process.env.BREVO_API_KEY,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      sender: {
+        email: process.env.EMAIL_FROM,
+        name: "YourTube",
+      },
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+    }),
   });
 
-export default transporter;
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Brevo email sending failed");
+  }
+
+  return data;
+};
+
+export default sendEmail;
