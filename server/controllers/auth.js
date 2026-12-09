@@ -4,7 +4,7 @@ import users from "../Modals/Auth.js";
 import admin from "../config/firebase.js";
 import LoginActivity from "../Modals/LoginActivity.js";
 import { UAParser } from "ua-parser-js";
-
+console.log("LOGIN CONTROLLER HIT");
 export const login = async (req, res) => {
   
   try {
@@ -75,7 +75,7 @@ try {
 } catch (error) {
   console.error("Location lookup failed:", error);
 }
-
+console.log("SAVING LOGIN ACTIVITY FOR:", user.email);
     await LoginActivity.create({
       userId: user._id,
       ipAddress,
