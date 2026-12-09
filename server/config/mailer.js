@@ -2,17 +2,21 @@
 import nodemailer from "nodemailer";
 
 const transporter = nodemailer.createTransport({
-  service: "gmail",
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT) || 587,
+  secure: false,
   auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
   },
 });
+
 transporter.verify()
   .then(() => {
-    console.log("GMAIL SMTP CONNECTION SUCCESSFUL");
+    console.log("BREVO SMTP CONNECTION SUCCESSFUL");
   })
   .catch((error) => {
-    console.error("GMAIL SMTP CONNECTION FAILED:", error.message);
+    console.error("BREVO SMTP CONNECTION FAILED:", error.message);
   });
+
 export default transporter;
