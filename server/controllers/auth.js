@@ -4,9 +4,8 @@ import users from "../Modals/Auth.js";
 import admin from "../config/firebase.js";
 import LoginActivity from "../Modals/LoginActivity.js";
 import { UAParser } from "ua-parser-js";
-console.log("LOGIN CONTROLLER HIT");
+
 export const login = async (req, res) => {
-  
   try {
     const token = req.headers.authorization?.split(" ")[1];
 
@@ -35,13 +34,9 @@ export const login = async (req, res) => {
     const deviceInfo = parser.getResult();
 
     let ipAddress =
-  req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
-  req.ip ||
-  "";
-
-if (ipAddress.startsWith("::ffff:")) {
-  ipAddress = ipAddress.substring(7);
-}
+      req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+      req.ip ||
+      "";
 
     if (ipAddress.startsWith("::ffff:")) {
       ipAddress = ipAddress.substring(7);
@@ -53,45 +48,46 @@ if (ipAddress.startsWith("::ffff:")) {
       deviceType = "Mobile";
     } else if (deviceInfo.device.type === "tablet") {
       deviceType = "Tablet";
-    } else if (!deviceInfo.device.type || deviceInfo.device.type === "desktop") {
+    } else if (
+      !deviceInfo.device.type ||
+      deviceInfo.device.type === "desktop"
+    ) {
       deviceType = "Desktop";
     }
 
-let locationData = {};
+    let locationData = {};
 
-try {
-  if (ipAddress && ipAddress !== "::1" && ipAddress !== "127.0.0.1") {
-    const response = await fetch(`https://ipapi.co/${ipAddress}/json/`);
-    const responseText = await response.text();
+    try {
+      if (
+        ipAddress &&
+        ipAddress !== "::1" &&
+        ipAddress !== "127.0.0.1"
+      ) {
+        const response = await fetch(`https://ipwho.is/${ipAddress}`);
+        const data = await response.json();
 
-console.log("GEOLOCATION STATUS:", response.status);
-console.log("GEOLOCATION RESPONSE:", responseText.slice(0, 500));
+        console.log("GEOLOCATION API RESPONSE:", data);
 
-let data;
-
-try {
-  if (ipAddress && ipAddress !== "::1" && ipAddress !== "127.0.0.1") {
-    const response = await fetch(`https://ipwho.is/${ipAddress}`);
-    const data = await response.json();
-
-    console.log("GEOLOCATION API RESPONSE:", data);
-
-    if (response.ok && data.success) {
-      locationData = {
-        city: data.city || "",
-        state: data.region || "",
-        country: data.country || "",
-        approximateLocation:
-          data.latitude != null && data.longitude != null
-            ? `${data.latitude}, ${data.longitude}`
-            : "",
-      };
+        if (response.ok && data.success) {
+          locationData = {
+            city: data.city || "",
+            state: data.region || "",
+            country: data.country || "",
+            approximateLocation:
+              data.latitude != null && data.longitude != null
+                ? `${data.latitude}, ${data.longitude}`
+                : "",
+          };
+        } else {
+          console.error("Geolocation lookup unsuccessful:", data);
+        }
+      }
+    } catch (error) {
+      console.error("Location lookup failed:", error);
     }
-  }
-} catch (error) {
-  console.error("Location lookup failed:", error);
-}
-console.log("SAVING LOGIN ACTIVITY FOR:", user.email);
+
+    console.log("SAVING LOGIN ACTIVITY FOR:", user.email);
+
     await LoginActivity.create({
       userId: user._id,
       ipAddress,
@@ -100,11 +96,11 @@ console.log("SAVING LOGIN ACTIVITY FOR:", user.email);
       operatingSystem: deviceInfo.os.name || "Unknown",
       deviceType,
       deviceModel: deviceInfo.device.model || "",
-      status: "Success",
       city: locationData.city || "",
-state: locationData.state || "",
-country: locationData.country || "",
-approximateLocation: locationData.approximateLocation || "",
+      state: locationData.state || "",
+      country: locationData.country || "",
+      approximateLocation: locationData.approximateLocation || "",
+      status: "Success",
     });
 
     return res.status(200).json({ result: user });
@@ -113,7 +109,6 @@ approximateLocation: locationData.approximateLocation || "",
     return res.status(401).json({ message: "Authentication failed" });
   }
 };
-
 
 export const updateprofile = async (req, res) => {
   const { id: _id } = req.params;
@@ -136,8 +131,10 @@ export const updateprofile = async (req, res) => {
   if (channelname !== undefined) updateFields.channelname = channelname;
   if (description !== undefined) updateFields.description = description;
   if (location !== undefined) updateFields.location = location;
-  if (preferredLanguage !== undefined)
+
+  if (preferredLanguage !== undefined) {
     updateFields.preferredLanguage = preferredLanguage;
+  }
 
   if (themePreference !== undefined) {
     if (
@@ -184,7 +181,9 @@ export const handlesubscription = async (req, res) => {
   }
 
   if (userId === channelId) {
-    return res.status(400).json({ message: "You cannot subscribe to yourself" });
+    return res.status(400).json({
+      message: "You cannot subscribe to yourself",
+    });
   }
 
   try {
@@ -192,7 +191,9 @@ export const handlesubscription = async (req, res) => {
     const currentUser = await users.findById(userId);
 
     if (!channel || !currentUser) {
-      return res.status(404).json({ message: "User or channel not found" });
+      return res.status(404).json({
+        message: "User or channel not found",
+      });
     }
 
     const alreadySubscribed = currentUser.subscribedChannels?.some(
@@ -228,7 +229,10 @@ export const getsubscriptions = async (req, res) => {
   try {
     const user = await users
       .findById(userId)
-      .populate("subscribedChannels", "channelname name image description");
+      .populate(
+        "subscribedChannels",
+        "channelname name image description"
+      );
 
     if (!user) {
       return res.status(404).json({ message: "User not found" });
@@ -264,6 +268,8 @@ export const searchUsers = async (req, res) => {
     return res.status(200).json(foundUsers);
   } catch (error) {
     console.error("User search error:", error);
-    return res.status(500).json({ message: "Unable to search users" });
+    return res.status(500).json({
+      message: "Unable to search users",
+    });
   }
 };
