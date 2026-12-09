@@ -62,11 +62,21 @@ let locationData = {};
 try {
   if (ipAddress && ipAddress !== "::1" && ipAddress !== "127.0.0.1") {
     const response = await fetch(`https://ipapi.co/${ipAddress}/json/`);
-    const data = await response.json();
+    const responseText = await response.text();
 
-    console.log("GEOLOCATION API RESPONSE:", data);
+console.log("GEOLOCATION STATUS:", response.status);
+console.log("GEOLOCATION RESPONSE:", responseText.slice(0, 500));
 
-    if (response.ok && !data.error) {
+let data;
+
+try {
+  data = JSON.parse(responseText);
+} catch {
+  console.error("Geolocation API did not return JSON");
+  data = null;
+}
+
+    if (response.ok && data && !data.error) {
       locationData = {
         city: data.city || "",
         state: data.region || "",
