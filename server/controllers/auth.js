@@ -62,21 +62,20 @@ let locationData = {};
 try {
   if (ipAddress && ipAddress !== "::1" && ipAddress !== "127.0.0.1") {
     const response = await fetch(`https://ipapi.co/${ipAddress}/json/`);
+    const data = await response.json();
 
-    if (response.ok) {
-      const data = await response.json();
+    console.log("GEOLOCATION API RESPONSE:", data);
 
-      if (!data.error) {
-        locationData = {
-          city: data.city || "",
-          state: data.region || "",
-          country: data.country_name || "",
-          approximateLocation:
-            data.latitude && data.longitude
-              ? `${data.latitude}, ${data.longitude}`
-              : "",
-        };
-      }
+    if (response.ok && !data.error) {
+      locationData = {
+        city: data.city || "",
+        state: data.region || "",
+        country: data.country_name || "",
+        approximateLocation:
+          data.latitude != null && data.longitude != null
+            ? `${data.latitude}, ${data.longitude}`
+            : "",
+      };
     }
   }
 } catch (error) {
