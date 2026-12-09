@@ -70,17 +70,17 @@ console.log("GEOLOCATION RESPONSE:", responseText.slice(0, 500));
 let data;
 
 try {
-  data = JSON.parse(responseText);
-} catch {
-  console.error("Geolocation API did not return JSON");
-  data = null;
-}
+  if (ipAddress && ipAddress !== "::1" && ipAddress !== "127.0.0.1") {
+    const response = await fetch(`https://ipwho.is/${ipAddress}`);
+    const data = await response.json();
 
-    if (response.ok && data && !data.error) {
+    console.log("GEOLOCATION API RESPONSE:", data);
+
+    if (response.ok && data.success) {
       locationData = {
         city: data.city || "",
         state: data.region || "",
-        country: data.country_name || "",
+        country: data.country || "",
         approximateLocation:
           data.latitude != null && data.longitude != null
             ? `${data.latitude}, ${data.longitude}`
