@@ -9,6 +9,7 @@ import {
   updatePaymentStatus,
   recoverPayment,
   cancelSubscription,
+    resendInvoice,
 } from "../controllers/subscription.js";
 import { verifyUser } from "../middleware/auth.js";
 
@@ -19,6 +20,7 @@ routes.post("/verify-payment", verifyUser, verifyPayment);
 routes.post("/update-payment-status", verifyUser, updatePaymentStatus);
 routes.post("/recover-payment", verifyUser, recoverPayment);
 routes.post("/cancel", verifyUser, cancelSubscription);
+routes.post("/resend-invoice/:paymentId", verifyUser, resendInvoice);
 
 routes.get("/sync", verifyUser, async (req, res) => {
   try {

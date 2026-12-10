@@ -123,21 +123,26 @@ const generateInvoicePdf = (payment, user) => {
 
 
 
-export const sendPaymentReceipt = async (paymentId) => {
+
+export const sendPaymentReceipt = async (paymentId, forceResend = false) => {
   const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+
+  const allowedStatuses = forceResend
+  ? ["pending", "failed", "sent", "not_required"]
+  : ["pending", "failed"];
 
   const payment = await Payment.findOneAndUpdate(
     {
       _id: paymentId,
       status: "paid",
-      $or: [
-        { emailStatus: "pending" },
-        { emailStatus: "failed" },
-        {
-          emailStatus: "sending",
-          emailSendingAt: { $lt: fiveMinutesAgo },
-        },
-      ],
+     $or: [
+  { emailStatus: { $in: allowedStatuses } },
+  ...(forceResend ? [{ emailStatus: { $exists: false } }] : []),
+  {
+    emailStatus: "sending",
+    emailSendingAt: { $lt: fiveMinutesAgo },
+  },
+],
     },
     {
       $set: {
@@ -149,7 +154,12 @@ export const sendPaymentReceipt = async (paymentId) => {
     { new: true }
   );
 
-  if (!payment) return;
+  if (!payment) {
+    return {
+      success: false,
+      message: "Invoice is already being sent or cannot be sent.",
+    };
+  }
 
   try {
     const user = await users.findById(payment.userId);
@@ -206,6 +216,8 @@ export const sendPaymentReceipt = async (paymentId) => {
         $unset: { emailSendingAt: 1 },
       }
     );
+
+    return { success: true };
   } catch (error) {
     console.error("Receipt email failed:", error);
 
@@ -219,8 +231,61 @@ export const sendPaymentReceipt = async (paymentId) => {
         $unset: { emailSendingAt: 1 },
       }
     );
+
+    return {
+      success: false,
+      message: error.message || "Invoice email failed",
+    };
   }
 };
+
+export const resendInvoice = async (req, res) => {
+  try {
+    const { paymentId } = req.params;
+
+    if (!mongoose.isValidObjectId(paymentId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid payment ID",
+      });
+    }
+
+    const payment = await Payment.findOne({
+      _id: paymentId,
+      userId: req.user._id,
+      status: "paid",
+    });
+
+    if (!payment) {
+      return res.status(404).json({
+        success: false,
+        message: "Paid invoice not found",
+      });
+    }
+
+    const result = await sendPaymentReceipt(paymentId, true);
+
+    if (!result?.success) {
+      return res.status(400).json({
+        success: false,
+        message: result?.message || "Unable to resend invoice",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Invoice sent successfully to your registered email",
+    });
+  } catch (error) {
+    console.error("Resend invoice error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to resend invoice",
+    });
+  }
+};
+
 
 
 const getRazorpay = () => {

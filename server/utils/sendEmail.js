@@ -1,22 +1,32 @@
 
-import nodemailer from "nodemailer";
-
 export const sendEmail = async (to, subject, html, attachments = []) => {
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.GMAIL_USER,
-      pass: process.env.GMAIL_APP_PASSWORD,
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "api-key": process.env.BREVO_API_KEY,
+      "content-type": "application/json",
     },
+    body: JSON.stringify({
+      sender: {
+        email: process.env.EMAIL_FROM,
+        name: "YourTube",
+      },
+      to: [{ email: to }],
+      subject,
+      htmlContent: html,
+      attachment: attachments.map((file) => ({
+        name: file.filename,
+        content: file.content,
+      })),
+    }),
   });
 
-  const info = await transporter.sendMail({
-    from: `"YourTube" <${process.env.GMAIL_USER}>`,
-    to,
-    subject,
-    html,
-    attachments,
-  });
+  const data = await response.json();
 
-  return info;
+  if (!response.ok) {
+    throw new Error(data.message || "Brevo email sending failed");
+  }
+
+  return data;
 };

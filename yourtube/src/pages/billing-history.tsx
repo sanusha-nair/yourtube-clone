@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axiosInstance from "@/lib/axiosinstance";
 import { useUser } from "@/lib/AuthContext";
-import { Download } from "lucide-react";
+import { Download, Mail } from "lucide-react";
 
 type Payment = {
   _id: string;
@@ -25,6 +25,9 @@ export default function BillingHistory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [downloadingId, setDownloadingId] = useState("");
+  const [resendingId, setResendingId] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [emailError, setEmailError] = useState("");
 
   useEffect(() => {
     const fetchBillingHistory = async () => {
@@ -96,6 +99,30 @@ export default function BillingHistory() {
       alert("Unable to download invoice. Please try again.");
     } finally {
       setDownloadingId("");
+    }
+  };
+
+  const resendInvoice = async (payment: Payment) => {
+    try {
+      setResendingId(payment._id);
+      setEmailMessage("");
+      setEmailError("");
+
+      const response = await axiosInstance.post(
+        `/subscription/resend-invoice/${payment._id}`,
+      );
+
+      setEmailMessage(response.data.message || "Invoice sent successfully.");
+    } catch (error: any) {
+      console.error("Invoice resend error:", error);
+      console.log(
+        "Backend response:",
+        JSON.stringify(error.response?.data, null, 2),
+      );
+
+      setEmailError(error.response?.data?.message || "Unable to send invoice.");
+    } finally {
+      setResendingId("");
     }
   };
 
@@ -186,16 +213,41 @@ export default function BillingHistory() {
                 </div>
 
                 {payment.status === "paid" && (
-                  <button
-                    onClick={() => downloadInvoice(payment)}
-                    disabled={downloadingId === payment._id}
-                    className="mt-5 flex items-center gap-2 px-4 py-2 rounded-lg bg-black text-white hover:bg-gray-800 disabled:opacity-50"
-                  >
-                    <Download size={17} />
-                    {downloadingId === payment._id
-                      ? "Downloading..."
-                      : "Download Invoice"}
-                  </button>
+                  <>
+                    <div className="flex flex-wrap gap-3 mt-5">
+                      <button
+                        onClick={() => downloadInvoice(payment)}
+                        disabled={downloadingId === payment._id}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-black text-white hover:bg-gray-800 disabled:opacity-50"
+                      >
+                        <Download size={17} />
+                        {downloadingId === payment._id
+                          ? "Downloading..."
+                          : "Download Invoice"}
+                      </button>
+
+                      <button
+                        onClick={() => resendInvoice(payment)}
+                        disabled={resendingId === payment._id}
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-400 hover:bg-gray-100 disabled:opacity-50"
+                      >
+                        <Mail size={17} />
+                        {resendingId === payment._id
+                          ? "Sending..."
+                          : "Resend Invoice"}
+                      </button>
+                    </div>
+
+                    {resendingId !== payment._id && emailMessage && (
+                      <p className="text-green-600 text-sm mt-3">
+                        {emailMessage}
+                      </p>
+                    )}
+
+                    {resendingId !== payment._id && emailError && (
+                      <p className="text-red-600 text-sm mt-3">{emailError}</p>
+                    )}
+                  </>
                 )}
               </div>
             ))}

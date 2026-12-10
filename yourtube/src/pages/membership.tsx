@@ -338,7 +338,7 @@ export default function Membership() {
   };
 
   return (
-    <main className="flex-1 p-6">
+    <main className="flex-1 min-h-screen bg-background text-foreground p-6 transition-colors duration-200">
       <Script
         src="https://checkout.razorpay.com/v1/checkout.js"
         strategy="afterInteractive"
@@ -352,33 +352,36 @@ export default function Membership() {
       <div className="max-w-6xl mx-auto">
         <h1 className="text-3xl font-bold mb-2">YourTube Membership</h1>
 
-        <p className="text-gray-500 mb-3">
+        <p className="text-muted-foreground mb-3">
           Choose a plan that suits your viewing experience.
         </p>
 
-        <p className="text-sm text-blue-600 mb-8">
+        <p className="text-sm text-blue-600 dark:text-blue-400 mb-8">
           New memberships and plan changes are scheduled to begin after your
           current paid membership expires. No automatic renewals or deductions.
         </p>
 
-        <section className="bg-gray-100 rounded-xl p-6 mb-8">
+        <section className="bg-card text-card-foreground border border-border rounded-xl p-6 mb-8">
           <h2 className="text-xl font-semibold mb-3">
             Your Current Membership
           </h2>
 
           {syncing ? (
-            <p className="text-gray-600">Refreshing membership...</p>
+            <p className="text-muted-foreground">Refreshing membership...</p>
           ) : (
             <>
               <p className="text-lg">
                 Plan: <strong>{user?.subscriptionPlan || "Free"}</strong>
               </p>
 
-              <p className="text-gray-600 mt-2">
-                Status: {isActive ? "Active" : "Free"}
+              <p className="text-muted-foreground mt-2">
+                Status:{" "}
+                <span className={isActive ? "text-green-500 font-medium" : ""}>
+                  {isActive ? "Active" : "Free"}
+                </span>
               </p>
 
-              <p className="text-gray-600 mt-1">
+              <p className="text-muted-foreground mt-1">
                 {isActive && expiryDate
                   ? `Valid until: ${expiryDate.toLocaleDateString("en-IN")}`
                   : "You are currently using the Free plan."}
@@ -388,14 +391,14 @@ export default function Membership() {
                 <button
                   onClick={handleCancelSubscription}
                   disabled={cancelling || syncing || loadingPlan !== ""}
-                  className="mt-5 rounded-lg border border-red-600 text-red-600 px-5 py-2 hover:bg-red-50 disabled:opacity-50"
+                  className="mt-5 rounded-lg border border-red-500 text-red-500 px-5 py-2 hover:bg-red-500/10 disabled:opacity-50 transition-colors"
                 >
                   {cancelling ? "Cancelling..." : "Cancel Membership"}
                 </button>
               )}
 
               {isActive && (
-                <p className="text-xs text-gray-500 mt-2">
+                <p className="text-xs text-muted-foreground mt-2">
                   Cancellation ends current premium access immediately. No
                   refunds are issued. Any already-paid queued membership will
                   still activate on its scheduled date.
@@ -413,10 +416,10 @@ export default function Membership() {
               <button
                 key={cycle}
                 onClick={() => setBillingCycle(cycle)}
-                className={`px-4 py-2 rounded-lg border ${
+                className={`px-4 py-2 rounded-lg border border-border transition-colors ${
                   billingCycle === cycle
-                    ? "bg-black text-white"
-                    : "bg-white text-black"
+                    ? "bg-foreground text-background"
+                    : "bg-card text-card-foreground hover:bg-muted"
                 }`}
               >
                 {cycle}
@@ -429,15 +432,15 @@ export default function Membership() {
           {plans.map((plan) => (
             <div
               key={plan.name}
-              className="border rounded-xl p-6 shadow-sm flex flex-col"
+              className="bg-card text-card-foreground border border-border rounded-xl p-6 shadow-sm flex flex-col transition-colors"
             >
               <h2 className="text-2xl font-bold">{plan.name}</h2>
 
-              <p className="text-gray-500 mt-1">{plan.description}</p>
+              <p className="text-muted-foreground mt-1">{plan.description}</p>
 
               <p className="text-3xl font-bold mt-5">
                 ₹{plan.prices[billingCycle]}
-                <span className="text-sm font-normal text-gray-500">
+                <span className="text-sm font-normal text-muted-foreground">
                   {" "}
                   / {billingCycle.toLowerCase()}
                 </span>
@@ -454,7 +457,7 @@ export default function Membership() {
               <button
                 onClick={() => handlePurchase(plan.name)}
                 disabled={syncing || cancelling || loadingPlan !== ""}
-                className="w-full mt-6 rounded-lg bg-blue-600 text-white py-3 hover:bg-blue-700 disabled:opacity-50"
+                className="w-full mt-6 rounded-lg bg-blue-600 text-white py-3 hover:bg-blue-700 disabled:opacity-50 transition-colors"
               >
                 {loadingPlan === plan.name
                   ? "Processing..."
@@ -469,7 +472,7 @@ export default function Membership() {
         </div>
 
         {message && (
-          <p className="mt-6 text-center text-sm text-blue-700">{message}</p>
+          <p className="mt-6 text-center text-sm text-blue-600">{message}</p>
         )}
       </div>
     </main>
