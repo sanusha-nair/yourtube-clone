@@ -63,35 +63,55 @@ export const uploadvideo = async (req, res) => {
   }
 };
 
-
 export const getallvideo = async (req, res) => {
   try {
     const user = await syncSubscription(req.user._id);
 
     const filter =
-  user.subscriptionPlan === "Free"
-    ? { isPremium: { $ne: true } }
-    : {};
+      user.subscriptionPlan === "Free"
+        ? { isPremium: { $ne: true } }
+        : {};
 
     const files = await video.find(filter);
 
     const videos = files.map((item) => {
       const videoData = item.toObject();
 
-      if (item.publicId) {
-        videoData.thumbnailUrl = cloudinary.url(item.publicId, {
+      const filepathMatch = item.filepath?.match(
+        /\/video\/upload\/(?:v(\d+)\/)?(.+)\.[^/.]+$/
+      );
+
+      const publicId = item.publicId || filepathMatch?.[2];
+
+      const version = filepathMatch?.[1]
+        ? Number(filepathMatch[1])
+        : undefined;
+
+      if (publicId) {
+        videoData.thumbnailUrl = cloudinary.url(publicId, {
           resource_type: "video",
           type: item.deliveryType || "upload",
           format: "jpg",
           secure: true,
           sign_url: item.deliveryType === "authenticated",
           transformation: [{ start_offset: "0" }],
+          ...(version ? { version } : {}),
         });
-        console.log("Thumbnail debug:", {
-  id: item._id,
-  publicId: item.publicId,
-  thumbnailUrl: videoData.thumbnailUrl,
-});
+      }
+
+      if (
+        !item.isPremium &&
+        item.deliveryType === "upload" &&
+        publicId
+      ) {
+        videoData.hlsUrl = cloudinary.url(publicId, {
+          resource_type: "video",
+          type: "upload",
+          streaming_profile: "hd",
+          format: "m3u8",
+          secure: true,
+          ...(version ? { version } : {}),
+        });
       }
 
       if (item.isPremium && item.deliveryType === "authenticated") {
@@ -128,7 +148,9 @@ export const streamPremiumVideo = async (req, res) => {
     );
 
     if (decoded.videoId !== req.params.videoId) {
-      return res.status(403).json({ message: "Invalid video access" });
+      return res.status(403).json({
+        message: "Invalid video access",
+      });
     }
 
     const user = await syncSubscription(decoded.userId);
@@ -150,7 +172,9 @@ export const streamPremiumVideo = async (req, res) => {
       !selectedVideo.isPremium ||
       selectedVideo.deliveryType !== "authenticated"
     ) {
-      return res.status(404).json({ message: "Video not found" });
+      return res.status(404).json({
+        message: "Video not found",
+      });
     }
 
     const cloudinaryUrl = cloudinary.url(selectedVideo.publicId, {
@@ -168,8 +192,6 @@ export const streamPremiumVideo = async (req, res) => {
     }
 
     const upstream = await fetch(cloudinaryUrl, { headers });
-    console.log("Cloudinary status:", upstream.status);
-console.log("Cloudinary content type:", upstream.headers.get("content-type"));
 
     if (!upstream.ok && upstream.status !== 206) {
       return res.status(502).json({
@@ -178,10 +200,12 @@ console.log("Cloudinary content type:", upstream.headers.get("content-type"));
     }
 
     res.status(upstream.status);
+
     res.setHeader(
       "Content-Type",
       upstream.headers.get("content-type") || "video/mp4"
     );
+
     res.setHeader("Accept-Ranges", "bytes");
     res.setHeader("Cache-Control", "private, no-store");
 

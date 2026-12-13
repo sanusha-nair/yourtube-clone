@@ -98,3 +98,75 @@ return res.status(200).json(videos);
     return res.status(500).json({ message: "Something went wrong" });
   }
 };
+
+export const saveWatchProgress = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const { videoId } = req.params;
+    const { currentTime, duration } = req.body;
+
+    const position = Number(currentTime);
+    const totalDuration = Number(duration);
+
+    if (
+      !Number.isFinite(position) ||
+      !Number.isFinite(totalDuration) ||
+      position < 0 ||
+      totalDuration <= 0
+    ) {
+      return res.status(400).json({ message: "Invalid playback progress" });
+    }
+
+    const safePosition = Math.min(position, totalDuration);
+    const watchPercentage = Math.min(
+      100,
+      (safePosition / totalDuration) * 100
+    );
+
+    const completionThreshold = Number(
+      process.env.VIDEO_COMPLETION_PERCENTAGE || 90
+    );
+
+    const savedHistory = await history.findOneAndUpdate(
+      { viewer: userId, videoid: videoId },
+      {
+        $set: {
+          currentTime: safePosition,
+          duration: totalDuration,
+          watchPercentage,
+          completed: watchPercentage >= completionThreshold,
+          lastWatchedAt: new Date(),
+        },
+        $setOnInsert: {
+          likedon: new Date(),
+        },
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+
+    return res.status(200).json({
+      success: true,
+      progress: savedHistory,
+    });
+  } catch (error) {
+    console.error("Save watch progress error:", error);
+    return res.status(500).json({ message: "Unable to save watch progress" });
+  }
+};
+
+export const getWatchProgress = async (req, res) => {
+  try {
+    const progress = await history.findOne({
+      viewer: req.user._id,
+      videoid: req.params.videoId,
+    });
+
+    return res.status(200).json({
+      success: true,
+      progress,
+    });
+  } catch (error) {
+    console.error("Get watch progress error:", error);
+    return res.status(500).json({ message: "Unable to retrieve watch progress" });
+  }
+};

@@ -1,4 +1,6 @@
+
 import mongoose from "mongoose";
+
 const historyschema = mongoose.Schema(
   {
     viewer: {
@@ -11,7 +13,30 @@ const historyschema = mongoose.Schema(
       ref: "videofiles",
       required: true,
     },
-    likedon: { type: Date, default: Date.now },
+    likedon: {
+      type: Date,
+      default: Date.now,
+    },
+    currentTime: {
+      type: Number,
+      default: 0,
+    },
+    duration: {
+      type: Number,
+      default: 0,
+    },
+    watchPercentage: {
+      type: Number,
+      default: 0,
+    },
+    completed: {
+      type: Boolean,
+      default: false,
+    },
+    lastWatchedAt: {
+      type: Date,
+      default: Date.now,
+    },
   },
   {
     timestamps: true,
