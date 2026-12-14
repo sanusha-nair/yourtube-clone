@@ -602,6 +602,12 @@ export default function VideoPlayer({ video, nextVideo }: VideoPlayerProps) {
           }
         }}
       >
+        <track
+          kind="subtitles"
+          src="/subtitles.vtt"
+          srcLang="en"
+          label="English"
+        />
         Your browser does not support the video tag.
       </video>
       {previewTime !== null && (
