@@ -43,7 +43,8 @@ export const uploadvideo = async (req, res) => {
       deliveryType,
       filetype: req.file.mimetype,
       filesize: String(req.file.size),
-      videochanel: req.body.videochanel,
+duration: uploaded.duration || 0,
+videochanel: req.body.videochanel,
       uploader: req.body.uploader,
       isPremium,
     });

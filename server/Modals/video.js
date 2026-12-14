@@ -14,6 +14,7 @@ const videochema = mongoose.Schema(
       default: "upload",
     },
     filesize: { type: String, required: true },
+    duration: { type: Number, default: 0 },
     videochanel: { type: String, required: true },
     Like: { type: Number, default: 0 },
     Dislike: { type: Number, default: 0 },
