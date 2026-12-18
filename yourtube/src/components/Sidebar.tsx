@@ -9,6 +9,7 @@ import {
   Download,
   Crown,
   Receipt,
+  Video,
 } from "lucide-react";
 import Link from "next/link";
 import React, { useState } from "react";
@@ -55,6 +56,16 @@ const Sidebar = () => {
 
         {user && (
           <div className="border-t border-border pt-2 mt-2">
+            <Link href="/meeting">
+              <Button
+                variant="ghost"
+                className="w-full justify-start text-foreground"
+              >
+                <Video className="w-5 h-5 mr-3" />
+                Meetings
+              </Button>
+            </Link>
+
             <Link href="/history">
               <Button
                 variant="ghost"

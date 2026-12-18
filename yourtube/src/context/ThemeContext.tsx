@@ -12,15 +12,15 @@ type ThemeContextType = {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 const getAutomaticTheme = (): Theme => {
-  const hour = new Date().toLocaleString("en-US", {
-    timeZone: "Asia/Kolkata",
-    hour: "numeric",
-    hour12: false,
-  });
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kolkata",
+      hour: "numeric",
+      hourCycle: "h23",
+    }).format(new Date()),
+  );
 
-  const currentHour = Number(hour);
-
-  return currentHour >= 5 && currentHour < 12 ? "light" : "dark";
+  return hour >= 5 && hour < 12 ? "light" : "dark";
 };
 
 export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
@@ -29,44 +29,26 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   const [theme, setThemeState] = useState<Theme>("dark");
   const [loaded, setLoaded] = useState(false);
 
+  const userId = user?._id ?? null;
+  const themePreference = user?.themePreference;
+  const themeManuallySet = user?.themeManuallySet === true;
+
+  // Load the saved preference or calculate the automatic theme.
   useEffect(() => {
-    if (!user?._id) {
-      const savedTheme = localStorage.getItem("theme") as Theme | null;
-
-      if (savedTheme === "light" || savedTheme === "dark") {
-        setThemeState(savedTheme);
-      } else {
-        setThemeState(getAutomaticTheme());
-      }
-
-      setLoaded(true);
-      return;
-    }
-
-    const savedPreference = user.themePreference;
-
     if (
-      user.themeManuallySet &&
-      (savedPreference === "light" || savedPreference === "dark")
+      userId &&
+      themeManuallySet &&
+      (themePreference === "light" || themePreference === "dark")
     ) {
-      setThemeState(savedPreference);
+      setThemeState(themePreference);
     } else {
-      const automaticTheme = getAutomaticTheme();
-      setThemeState(automaticTheme);
-
-      axiosInstance
-        .patch(`/user/update/${user._id}`, {
-          themePreference: automaticTheme,
-          themeManuallySet: false,
-        })
-        .catch((error) => {
-          console.error("Unable to save automatic theme:", error);
-        });
+      setThemeState(getAutomaticTheme());
     }
 
     setLoaded(true);
-  }, [user?._id]);
+  }, [userId, themePreference, themeManuallySet]);
 
+  // Apply the theme to the document.
   useEffect(() => {
     if (!loaded) return;
 
@@ -74,12 +56,32 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     localStorage.setItem("theme", theme);
   }, [theme, loaded]);
 
+  // Automatically update the theme every minute.
+  useEffect(() => {
+    if (!loaded || themeManuallySet) return;
+
+    const updateAutomaticTheme = () => {
+      const automaticTheme = getAutomaticTheme();
+
+      setThemeState((currentTheme) =>
+        currentTheme === automaticTheme ? currentTheme : automaticTheme,
+      );
+    };
+
+    updateAutomaticTheme();
+
+    const interval = window.setInterval(updateAutomaticTheme, 60 * 1000);
+
+    return () => window.clearInterval(interval);
+  }, [loaded, themeManuallySet]);
+
+  // Save manually selected themes.
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
 
-    if (user?._id) {
+    if (userId) {
       axiosInstance
-        .patch(`/user/update/${user._id}`, {
+        .patch(`/user/update/${userId}`, {
           themePreference: newTheme,
           themeManuallySet: true,
         })

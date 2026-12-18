@@ -24,6 +24,7 @@
     "firebase-admin": "^14.5.1",
     "fs": "^0.0.1-security",
     "jsonwebtoken": "^9.0.2",
+    "livekit-server-sdk": "^2.20.2",
     "mongoose": "^8.16.0",
     "multer": "^2.0.1",
     "nodemailer": "^10.6.4",

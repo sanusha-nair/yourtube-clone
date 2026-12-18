@@ -13,6 +13,7 @@ import historyrroutes from "./routes/history.js";
 import commentroutes from "./routes/comment.js";
 import subscriptionroutes from "./routes/subscription.js";
 import cookieParser from "cookie-parser";
+import meetingroutes from "./routes/meeting.js";
 import { startSubscriptionExpiryJob } from "./utils/subscriptionExpiry.js";
 dotenv.config();
 
@@ -33,7 +34,7 @@ app.use(cookieParser());
 app.use(express.json({ limit: "30mb" }));
 app.use(express.urlencoded({ limit: "30mb", extended: true }));
 
-
+app.use("/meeting", meetingroutes);
 app.get("/", (req, res) => {
   res.send("YouTube backend is working");
 });

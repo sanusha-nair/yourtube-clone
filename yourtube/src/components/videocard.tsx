@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Avatar, AvatarFallback } from "./ui/avatar";
 
@@ -7,11 +8,45 @@ type VideoCardProps = {
 };
 
 export default function VideoCard({ video }: VideoCardProps) {
+  const [actualDuration, setActualDuration] = useState(0);
+
   const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL?.replace(/\/+$/, "");
 
   const videoUrl = video?.filepath?.startsWith("http")
     ? video.filepath
     : `${backendUrl}/${video?.filepath?.replace(/^\/+/, "").replace(/\\/g, "/")}`;
+
+  useEffect(() => {
+    if (video?.duration > 0) {
+      setActualDuration(video.duration);
+      return;
+    }
+
+    const metadataVideo = document.createElement("video");
+    metadataVideo.preload = "metadata";
+    metadataVideo.src = videoUrl;
+
+    const handleMetadata = () => {
+      if (Number.isFinite(metadataVideo.duration)) {
+        setActualDuration(metadataVideo.duration);
+      }
+    };
+
+    metadataVideo.addEventListener("loadedmetadata", handleMetadata);
+    metadataVideo.load();
+
+    return () => {
+      metadataVideo.removeEventListener("loadedmetadata", handleMetadata);
+      metadataVideo.src = "";
+    };
+  }, [video?.duration, videoUrl]);
+
+  const formatDuration = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = Math.floor(seconds % 60);
+
+    return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+  };
 
   return (
     <Link href={`/watch/${video?._id}`} className="group">
@@ -32,9 +67,11 @@ export default function VideoCard({ video }: VideoCardProps) {
             />
           )}
 
-          <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1 rounded">
-            10:24
-          </div>
+          {actualDuration > 0 && (
+            <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1 rounded">
+              {formatDuration(actualDuration)}
+            </div>
+          )}
         </div>
 
         <div className="flex gap-3">
