@@ -18,10 +18,10 @@ import { useUser } from "@/lib/AuthContext";
 
 const Header = () => {
   const { user, pendingOTP, logout, handlegooglesignin, verifyOTP } = useUser();
-
   const { theme, setTheme } = useTheme();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [isdialogeopen, setisdialogeopen] = useState(false);
   const [dialogMode, setDialogMode] = useState("create");
   const [otp, setOtp] = useState("");
@@ -35,6 +35,7 @@ const Header = () => {
 
     if (searchQuery.trim()) {
       router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+      setMobileSearchOpen(false);
     }
   };
 
@@ -79,29 +80,35 @@ const Header = () => {
 
   return (
     <>
-      <header className="flex items-center justify-between px-4 py-2 bg-background text-foreground border-b border-border">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" className="text-foreground">
-            <Menu className="w-6 h-6" />
+      <header className="sticky top-0 z-50 flex w-full items-center justify-between gap-2 border-b border-border bg-background px-2 py-2 text-foreground sm:px-4">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-8 text-foreground sm:w-9"
+          >
+            <Menu className="h-5 w-5 sm:h-6 sm:w-6" />
           </Button>
 
           <Link href="/" className="flex items-center gap-1 text-foreground">
-            <div className="bg-red-600 p-1 rounded">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="white">
+            <div className="rounded bg-red-600 p-1">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="white">
                 <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 23.498 6.186zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
               </svg>
             </div>
 
-            <span className="text-xl font-medium">YourTube</span>
-            <span className="text-xs text-muted-foreground ml-1">IN</span>
+            <span className="text-base font-semibold sm:text-xl">YourTube</span>
+            <span className="ml-0.5 text-[10px] text-muted-foreground sm:ml-1 sm:text-xs">
+              IN
+            </span>
           </Link>
         </div>
 
         <form
           onSubmit={handleSearch}
-          className="flex items-center gap-2 flex-1 max-w-2xl mx-4"
+          className="mx-2 hidden max-w-2xl flex-1 items-center gap-2 sm:flex"
         >
-          <div className="flex flex-1">
+          <div className="flex min-w-0 flex-1">
             <Input
               type="search"
               placeholder="Search"
@@ -113,9 +120,9 @@ const Header = () => {
 
             <Button
               type="submit"
-              className="rounded-r-full px-6 bg-secondary hover:bg-accent text-foreground border border-l-0 border-border"
+              className="rounded-r-full border border-l-0 border-border bg-secondary px-4 text-foreground hover:bg-accent sm:px-6"
             >
-              <Search className="w-5 h-5" />
+              <Search className="h-5 w-5" />
             </Button>
           </div>
 
@@ -123,27 +130,46 @@ const Header = () => {
             variant="ghost"
             size="icon"
             className="rounded-full text-foreground"
+            type="button"
           >
-            <Mic className="w-5 h-5" />
+            <Mic className="h-5 w-5" />
           </Button>
         </form>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            type="button"
+            className="h-9 w-9 text-foreground sm:hidden"
+            onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
+          >
+            <Search className="h-5 w-5" />
+          </Button>
+
           {user ? (
             <>
-              <Button variant="ghost" size="icon" className="text-foreground">
-                <VideoIcon className="w-6 h-6" />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden text-foreground sm:flex"
+              >
+                <VideoIcon className="h-6 w-6" />
               </Button>
 
-              <Button variant="ghost" size="icon" className="text-foreground">
-                <Bell className="w-6 h-6" />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden text-foreground sm:flex"
+              >
+                <Bell className="h-6 w-6" />
               </Button>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
-                    className="relative h-8 w-8 rounded-full"
+                    className="relative h-9 w-9 rounded-full p-0"
                   >
                     <Avatar className="h-8 w-8">
                       <AvatarImage src={user.image} />
@@ -191,6 +217,7 @@ const Header = () => {
                   <DropdownMenuItem asChild>
                     <Link href="/watch-later">Watch later</Link>
                   </DropdownMenuItem>
+
                   <DropdownMenuItem asChild>
                     <Link href="/security">Account Security</Link>
                   </DropdownMenuItem>
@@ -220,21 +247,41 @@ const Header = () => {
             </>
           ) : (
             <Button
-              className="flex items-center gap-2"
+              className="flex h-9 items-center gap-1 px-2 text-xs sm:gap-2 sm:px-4 sm:text-sm"
               onClick={handlegooglesignin}
             >
-              <User className="w-4 h-4" />
+              <User className="h-4 w-4" />
               Sign in
             </Button>
           )}
         </div>
-
-        <Channeldialogue
-          isopen={isdialogeopen}
-          onclose={() => setisdialogeopen(false)}
-          mode={dialogMode}
-        />
       </header>
+
+      {mobileSearchOpen && (
+        <form
+          onSubmit={handleSearch}
+          className="flex items-center gap-2 border-b border-border bg-background p-3 sm:hidden"
+        >
+          <Input
+            type="search"
+            autoFocus
+            placeholder="Search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="min-w-0 flex-1 rounded-full bg-background"
+          />
+
+          <Button type="submit" size="icon" className="shrink-0 rounded-full">
+            <Search className="h-5 w-5" />
+          </Button>
+        </form>
+      )}
+
+      <Channeldialogue
+        isopen={isdialogeopen}
+        onclose={() => setisdialogeopen(false)}
+        mode={dialogMode}
+      />
 
       {pendingOTP && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">

@@ -49,45 +49,49 @@ export default function VideoCard({ video }: VideoCardProps) {
   };
 
   return (
-    <Link href={`/watch/${video?._id}`} className="group">
-      <div className="space-y-3">
-        <div className="relative aspect-video rounded-lg overflow-hidden bg-gray-100">
+    <Link href={`/watch/${video?._id}`} className="group block min-w-0">
+      <div className="space-y-2 sm:space-y-3">
+        <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-gray-800">
           {video?.isPremium && video?.thumbnailUrl ? (
             <img
               src={video.thumbnailUrl}
               alt={video.videotitle}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
             />
           ) : (
             <video
               src={videoUrl}
-              className="w-full h-full object-cover"
+              className="h-full w-full object-cover"
               preload="metadata"
               muted
             />
           )}
 
           {actualDuration > 0 && (
-            <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1 rounded">
+            <div className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-1 text-[10px] sm:text-xs text-white">
               {formatDuration(actualDuration)}
             </div>
           )}
         </div>
 
-        <div className="flex gap-3">
-          <Avatar className="w-9 h-9 flex-shrink-0">
-            <AvatarFallback>{video?.videochanel?.[0] || "U"}</AvatarFallback>
+        <div className="flex gap-2 sm:gap-3">
+          <Avatar className="h-8 w-8 sm:h-9 sm:w-9 shrink-0">
+            <AvatarFallback className="text-xs sm:text-sm">
+              {video?.videochanel?.[0] || "U"}
+            </AvatarFallback>
           </Avatar>
 
-          <div className="flex-1 min-w-0">
-            <h3 className="font-medium text-sm line-clamp-2 group-hover:text-blue-600">
+          <div className="min-w-0 flex-1">
+            <h3 className="line-clamp-2 text-[13px] sm:text-sm font-semibold leading-snug group-hover:text-blue-600">
               {video?.videotitle}
             </h3>
 
-            <p className="text-sm text-gray-600 mt-1">{video?.videochanel}</p>
+            <p className="mt-1 truncate text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+              {video?.videochanel}
+            </p>
 
-            <p className="text-sm text-gray-600">
-              {video?.views?.toLocaleString() || 0} views •{" "}
+            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
+              {video?.views?.toLocaleString() || 0} views ·{" "}
               {video?.createdAt
                 ? formatDistanceToNow(new Date(video.createdAt))
                 : "Recently"}{" "}

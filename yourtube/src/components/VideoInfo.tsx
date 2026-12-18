@@ -182,110 +182,151 @@ const VideoInfo = ({ video }: any) => {
     }
   };
 
+  const handleShare = async () => {
+    const url = window.location.href;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: video.videotitle,
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setDownloadMessage("Video link copied");
+      }
+    } catch (error) {
+      console.log("Share cancelled or failed:", error);
+    }
+  };
+
   return (
-    <div className="space-y-4 text-foreground">
-      <h1 className="text-xl font-semibold text-foreground">
+    <div className="w-full min-w-0 space-y-3 sm:space-y-4 text-foreground">
+      <h1 className="break-words text-lg font-semibold leading-snug sm:text-xl">
         {video.videotitle}
       </h1>
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Avatar className="w-10 h-10">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+          <Avatar className="h-9 w-9 shrink-0 sm:h-10 sm:w-10">
             <AvatarFallback className="bg-secondary text-secondary-foreground">
               {video.videochanel?.[0] || "U"}
             </AvatarFallback>
           </Avatar>
 
-          <div>
-            <h3 className="font-medium text-foreground">{video.videochanel}</h3>
-            <p className="text-sm text-muted-foreground">1.2M subscribers</p>
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-sm font-medium text-foreground sm:text-base">
+              {video.videochanel}
+            </h3>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              1.2M subscribers
+            </p>
           </div>
 
-          <Button className="ml-4">Subscribe</Button>
+          <Button className="ml-auto shrink-0 rounded-full px-4 text-xs sm:ml-2 sm:text-sm">
+            Subscribe
+          </Button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex items-center bg-secondary text-secondary-foreground rounded-full">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          <div className="flex shrink-0 items-center rounded-full bg-secondary text-secondary-foreground">
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-l-full"
+              className="rounded-l-full px-3"
               onClick={handleLike}
             >
               <ThumbsUp
-                className={`w-5 h-5 mr-2 ${isLiked ? "fill-current" : ""}`}
+                className={`mr-1.5 h-4 w-4 sm:h-5 sm:w-5 ${isLiked ? "fill-current" : ""}`}
               />
-              {likes.toLocaleString()}
+              <span className="text-xs sm:text-sm">
+                {likes.toLocaleString()}
+              </span>
             </Button>
 
-            <div className="w-px h-6 bg-border" />
+            <div className="h-5 w-px bg-border" />
 
             <Button
               variant="ghost"
               size="sm"
-              className="rounded-r-full"
+              className="rounded-r-full px-3"
               onClick={handleDislike}
             >
               <ThumbsDown
-                className={`w-5 h-5 mr-2 ${isDisliked ? "fill-current" : ""}`}
+                className={`h-4 w-4 sm:h-5 sm:w-5 ${isDisliked ? "fill-current" : ""}`}
               />
-              {dislikes.toLocaleString()}
             </Button>
           </div>
 
           <Button
             variant="ghost"
             size="sm"
-            className={`bg-secondary text-secondary-foreground hover:bg-accent rounded-full ${
+            className={`rounded-full bg-secondary px-3 text-secondary-foreground hover:bg-accent ${
               isWatchLater ? "text-primary" : ""
             }`}
             onClick={handleWatchLater}
           >
-            <Clock className="w-5 h-5 mr-2" />
-            {isWatchLater ? "Saved" : "Watch Later"}
+            <Clock className="mr-1.5 h-4 w-4" />
+            <span className="text-xs sm:text-sm">
+              {isWatchLater ? "Saved" : "Watch Later"}
+            </span>
           </Button>
 
           <Button
             variant="ghost"
             size="sm"
-            className="bg-secondary text-secondary-foreground hover:bg-accent rounded-full"
+            className="rounded-full bg-secondary px-3 text-secondary-foreground hover:bg-accent"
+            onClick={handleShare}
           >
-            <Share className="w-5 h-5 mr-2" />
-            Share
+            <Share className="mr-1.5 h-4 w-4" />
+            <span className="text-xs sm:text-sm">Share</span>
           </Button>
 
           <Button
             variant="ghost"
             size="sm"
-            className="bg-secondary text-secondary-foreground hover:bg-accent rounded-full"
+            className="rounded-full bg-secondary px-3 text-secondary-foreground hover:bg-accent"
             onClick={handleDownload}
             disabled={downloading}
           >
-            <Download className="w-5 h-5 mr-2" />
-            {downloading ? "Downloading..." : "Download"}
+            <Download className="mr-1.5 h-4 w-4" />
+            <span className="text-xs sm:text-sm">
+              {downloading ? "Downloading..." : "Download"}
+            </span>
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
-            className="bg-secondary text-secondary-foreground hover:bg-accent rounded-full"
+            className="h-9 w-9 rounded-full bg-secondary text-secondary-foreground hover:bg-accent"
           >
-            <MoreHorizontal className="w-5 h-5" />
+            <MoreHorizontal className="h-5 w-5" />
           </Button>
         </div>
       </div>
 
       {downloadMessage && (
-        <p className="text-sm text-muted-foreground">{downloadMessage}</p>
+        <p className="text-xs text-muted-foreground sm:text-sm">
+          {downloadMessage}
+        </p>
       )}
 
-      <div className="bg-secondary text-secondary-foreground rounded-lg p-4">
-        <div className="flex gap-4 text-sm font-medium mb-2">
+      <div className="rounded-xl bg-secondary p-3 text-secondary-foreground sm:p-4">
+        <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium sm:text-sm">
           <span>{(video.views || 0).toLocaleString()} views</span>
-          <span>{formatDistanceToNow(new Date(video.createdAt))} ago</span>
+          <span>
+            {video.createdAt
+              ? formatDistanceToNow(new Date(video.createdAt))
+              : "Recently"}{" "}
+            ago
+          </span>
         </div>
 
-        <div className={`text-sm ${showFullDescription ? "" : "line-clamp-3"}`}>
+        <div
+          className={`break-words text-xs leading-relaxed sm:text-sm ${
+            showFullDescription ? "" : "line-clamp-3"
+          }`}
+        >
           <p>
             Sample video description. This would contain the actual video
             description from the database.
@@ -295,7 +336,7 @@ const VideoInfo = ({ video }: any) => {
         <Button
           variant="ghost"
           size="sm"
-          className="mt-2 p-0 h-auto font-medium"
+          className="mt-2 h-auto p-0 text-xs font-semibold sm:text-sm"
           onClick={() => setShowFullDescription(!showFullDescription)}
         >
           {showFullDescription ? "Show less" : "Show more"}

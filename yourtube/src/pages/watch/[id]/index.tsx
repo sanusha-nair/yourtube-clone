@@ -42,36 +42,42 @@ const Index = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background text-foreground p-4">
-        Loading...
+      <div className="min-h-screen bg-background p-4 text-sm text-foreground sm:text-base">
+        Loading video...
       </div>
     );
   }
 
   if (!selectedVideo) {
     return (
-      <div className="min-h-screen bg-background text-foreground p-4">
+      <div className="min-h-screen bg-background p-4 text-sm text-foreground sm:text-base">
         Video not found or you don't have access to it.
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="max-w-7xl mx-auto p-4">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-4">
-            <Videopplayer
-              video={selectedVideo}
-              nextVideo={relatedVideos[0] || null}
-            />
+    <div className="min-h-screen w-full min-w-0 overflow-x-hidden bg-background text-foreground">
+      <div className="mx-auto w-full max-w-7xl px-2 py-3 pb-24 sm:px-4 sm:py-4 md:pb-4 lg:px-6">
+        <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-6">
+          <div className="min-w-0 space-y-4 lg:col-span-2">
+            <div className="w-full min-w-0 overflow-hidden rounded-xl">
+              <Videopplayer
+                video={selectedVideo}
+                nextVideo={relatedVideos[0] || null}
+              />
+            </div>
 
-            <VideoInfo video={selectedVideo} />
+            <div className="min-w-0">
+              <VideoInfo video={selectedVideo} />
+            </div>
 
-            <Comments videoId={id} />
+            <div className="min-w-0">
+              <Comments videoId={id} />
+            </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <RelatedVideos videos={relatedVideos} />
           </div>
         </div>
