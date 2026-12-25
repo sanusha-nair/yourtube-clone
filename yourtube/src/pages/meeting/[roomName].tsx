@@ -1,10 +1,17 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import axiosInstance from "@/lib/axiosinstance";
+import MeetingRecording from "@/components/meeting/MeetingRecording";
+import {
+  ExternalE2EEKeyProvider,
+  Room,
+  Track,
+  RoomEvent,
+} from "livekit-client";
 import {
   LiveKitRoom,
-  VideoConference,
   RoomAudioRenderer,
+  useRoomContext,
   useChat,
   useParticipants,
   useLocalParticipant,
@@ -15,10 +22,7 @@ import {
   ParticipantTile,
   ControlBar,
   MediaDeviceMenu,
-  useMediaDeviceSelect,
 } from "@livekit/components-react";
-
-import { Track } from "livekit-client";
 
 const EmojiChat = () => {
   const { chatMessages, send, isSending } = useChat();
@@ -225,8 +229,11 @@ const EmojiChat = () => {
     </div>
   );
 };
+
 const ParticipantHandStatus = ({ participant }: { participant: any }) => {
-  const handRaised = useParticipantAttribute("handRaised", { participant });
+  const handRaised = useParticipantAttribute("handRaised", {
+    participant,
+  });
 
   if (handRaised !== "true") return null;
 
@@ -236,6 +243,7 @@ const ParticipantHandStatus = ({ participant }: { participant: any }) => {
     </span>
   );
 };
+
 const HostControls = ({
   role,
   initialCoHostIds,
@@ -250,14 +258,16 @@ const HostControls = ({
   const [busyId, setBusyId] = useState("");
   const [status, setStatus] = useState("");
   const [coHostIds, setCoHostIds] = useState<string[]>(initialCoHostIds);
+  const [locked, setLocked] = useState(initialLocked);
+  const [lockBusy, setLockBusy] = useState(false);
+
   useEffect(() => {
     setCoHostIds(initialCoHostIds);
   }, [initialCoHostIds]);
-  const [locked, setLocked] = useState<boolean | null>(null);
+
   useEffect(() => {
     setLocked(initialLocked);
   }, [initialLocked]);
-  const [lockBusy, setLockBusy] = useState(false);
 
   if (role !== "host" && role !== "cohost") return null;
 
@@ -309,7 +319,9 @@ const HostControls = ({
   };
 
   const handleRemove = async (participantId: string) => {
-    if (!window.confirm("Remove this participant from the meeting?")) return;
+    if (!window.confirm("Remove this participant from the meeting?")) {
+      return;
+    }
 
     try {
       setBusyId(participantId);
@@ -385,6 +397,7 @@ const HostControls = ({
           )}
 
           <h3 className="font-bold text-lg mb-3">Meeting Participants</h3>
+
           <div className="mb-3 rounded-lg bg-orange-50 p-3">
             <p className="font-semibold text-orange-700 mb-2">
               ✋ Raised Hands
@@ -403,17 +416,19 @@ const HostControls = ({
                 ))
             )}
           </div>
+
           {participants.map((participant) => (
             <div key={participant.identity} className="border-b py-3">
               <p className="font-medium break-words">
                 {participant.name || participant.identity}
                 {participant.isLocal && " (You)"}
-
                 <ParticipantHandStatus participant={participant} />
               </p>
+
               <p className="text-xs text-gray-500">
                 Hand status: {participant.attributes?.handRaised || "not set"}
               </p>
+
               <p className="text-xs text-gray-500 mb-2">
                 Microphone: {participant.isMicrophoneEnabled ? "On" : "Off"}
               </p>
@@ -468,6 +483,7 @@ const HostControls = ({
     </div>
   );
 };
+
 const RaiseHand = () => {
   const { localParticipant } = useLocalParticipant();
   const [raised, setRaised] = useState(false);
@@ -497,6 +513,7 @@ const RaiseHand = () => {
     </button>
   );
 };
+
 const HandRaisedBadge = () => {
   const trackRef = useTrackRefContext();
   const handRaised = useParticipantAttribute("handRaised", {
@@ -522,6 +539,7 @@ const CustomParticipantTile = () => {
     </div>
   );
 };
+
 const DeviceSettings = () => {
   return (
     <div className="flex justify-center p-2">
@@ -531,6 +549,7 @@ const DeviceSettings = () => {
     </div>
   );
 };
+
 const SwitchCamera = () => {
   const { localParticipant } = useLocalParticipant();
   const [isFrontCamera, setIsFrontCamera] = useState(true);
@@ -567,6 +586,7 @@ const SwitchCamera = () => {
     </button>
   );
 };
+
 const MeetingVideoLayout = () => {
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], {
     onlySubscribed: false,
@@ -579,6 +599,7 @@ const MeetingVideoLayout = () => {
           <CustomParticipantTile />
         </GridLayout>
       </div>
+
       <ControlBar />
       <DeviceSettings />
       <SwitchCamera />
@@ -595,6 +616,7 @@ const MeetingDuration = ({ createdAt }: { createdAt: number }) => {
     };
 
     update();
+
     const interval = setInterval(update, 1000);
 
     return () => clearInterval(interval);
@@ -616,10 +638,103 @@ const MeetingDuration = ({ createdAt }: { createdAt: number }) => {
   );
 };
 
+const ConnectionStatus = () => {
+  const room = useRoomContext();
+  const [connectionState, setConnectionState] = useState(String(room.state));
+  const [quality, setQuality] = useState(
+    String(room.localParticipant.connectionQuality),
+  );
+
+  useEffect(() => {
+    const handleConnectionState = (state: any) => {
+      setConnectionState(String(state));
+    };
+
+    const handleConnectionQuality = (participant: any, nextQuality: any) => {
+      if (participant.identity === room.localParticipant.identity) {
+        setQuality(String(nextQuality));
+      }
+    };
+
+    room.on(RoomEvent.ConnectionStateChanged, handleConnectionState);
+    room.on(RoomEvent.ConnectionQualityChanged, handleConnectionQuality);
+
+    return () => {
+      room.off(RoomEvent.ConnectionStateChanged, handleConnectionState);
+      room.off(RoomEvent.ConnectionQualityChanged, handleConnectionQuality);
+    };
+  }, [room]);
+
+  const connected = connectionState === "connected";
+  const healthy = quality === "Excellent" || quality === "Good";
+
+  return (
+    <div className="fixed top-16 right-5 z-[100] rounded-lg bg-black/70 px-3 py-2 text-sm text-white">
+      <span
+        className={`mr-2 inline-block h-2 w-2 rounded-full ${
+          !connected ? "bg-red-500" : healthy ? "bg-green-500" : "bg-orange-500"
+        }`}
+      />
+      {!connected ? `Connection: ${connectionState}` : `Network: ${quality}`}
+    </div>
+  );
+};
+const deriveVerifier = async (passphrase: string, salt: string) => {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(passphrase),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: new TextEncoder().encode(salt),
+      iterations: 310000,
+      hash: "SHA-256",
+    },
+    key,
+    256,
+  );
+
+  return new Uint8Array(bits);
+};
+
+const createProof = async (
+  verifier: Uint8Array,
+  roomName: string,
+  participantId: string,
+  challenge: string,
+) => {
+  const verifierBuffer = new ArrayBuffer(verifier.byteLength);
+  new Uint8Array(verifierBuffer).set(verifier);
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    verifierBuffer,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+
+  const message = new TextEncoder().encode(
+    `${roomName}:${participantId}:${challenge}`,
+  );
+  const messageBuffer = new ArrayBuffer(message.byteLength);
+  new Uint8Array(messageBuffer).set(message);
+
+  const signature = await crypto.subtle.sign("HMAC", key, messageBuffer);
+
+  return btoa(String.fromCharCode(...new Uint8Array(signature)));
+};
+
 const MeetingRoom = () => {
   const router = useRouter();
   const { roomName } = router.query;
 
+  const [meetingMode, setMeetingMode] = useState("recordable");
   const [token, setToken] = useState("");
   const [serverUrl, setServerUrl] = useState("");
   const [role, setRole] = useState("participant");
@@ -629,51 +744,168 @@ const MeetingRoom = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [passphrase, setPassphrase] = useState("");
+  const [e2eeError, setE2eeError] = useState("");
+  const [encryptionLoading, setEncryptionLoading] = useState(false);
+  const [encryptedRoom, setEncryptedRoom] = useState<Room | null>(null);
+  const [challengeData, setChallengeData] = useState<{
+    challenge: string;
+    salt: string;
+    participantId: string;
+  } | null>(null);
+
+  const applyJoinResponse = (data: any) => {
+    setToken(data.token);
+    setServerUrl(data.serverUrl);
+    setRole(data.role);
+    setMeetingMode(data.mode || "recordable");
+    setMeetingStartTime(Number(data.createdAt));
+    setCoHostIds(data.coHostIds || []);
+    setMeetingLocked(Boolean(data.locked));
+  };
+
   useEffect(() => {
     if (!router.isReady || typeof roomName !== "string") return;
 
     let cancelled = false;
 
-    const joinMeeting = async () => {
+    const prepareMeeting = async () => {
+      setLoading(true);
+      setError("");
+
       try {
-        setLoading(true);
-        setError("");
+        try {
+          const challengeResponse = await axiosInstance.post(
+            `/meeting/e2ee/challenge/${encodeURIComponent(roomName)}`,
+          );
+
+          if (cancelled) return;
+
+          setMeetingMode("private");
+          setChallengeData({
+            challenge: challengeResponse.data.challenge,
+            salt: challengeResponse.data.salt,
+            participantId: challengeResponse.data.participantId,
+          });
+          return;
+        } catch (challengeError: any) {
+          // A normal recordable meeting has no E2EE challenge. Its join endpoint
+          // still decides whether a private-meeting proof is required.
+        }
 
         const response = await axiosInstance.post(
           `/meeting/join/${encodeURIComponent(roomName)}`,
         );
 
-        if (!cancelled) {
-          setToken(response.data.token);
-          setServerUrl(response.data.serverUrl);
-          setRole(response.data.role);
-          setMeetingStartTime(Number(response.data.createdAt));
-          setCoHostIds(response.data.coHostIds || []);
-          setMeetingLocked(response.data.locked);
-        }
+        if (!cancelled) applyJoinResponse(response.data);
       } catch (err: any) {
+        console.error(
+          "Meeting join failed:",
+          err.response?.status,
+          err.response?.data || err.message,
+        );
+
         if (!cancelled) {
-          if (err.response?.status === 403) {
-            setError(
-              "This meeting is locked. Please ask the host to unlock it.",
-            );
-          } else if (err.response?.status === 404) {
-            setError("This meeting has ended or does not exist.");
-          } else {
-            setError("Unable to join the meeting. Please try again.");
-          }
+          setError(
+            err.response?.data?.message ||
+              `Unable to join meeting. Status: ${err.response?.status || "Network error"}`,
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
 
-    joinMeeting();
+    prepareMeeting();
 
     return () => {
       cancelled = true;
     };
   }, [router.isReady, roomName]);
+
+  const enableEncryption = async () => {
+    if (passphrase.trim().length < 12) {
+      setE2eeError("Use a passphrase with at least 12 characters.");
+      return;
+    }
+
+    if (!challengeData || typeof roomName !== "string") {
+      setE2eeError(
+        "Encryption challenge is missing. Reload the meeting and try again.",
+      );
+      return;
+    }
+
+    let room: Room | null = null;
+
+    try {
+      setEncryptionLoading(true);
+      setE2eeError("");
+
+      const freshChallengeResponse = await axiosInstance.post(
+        `/meeting/e2ee/challenge/${encodeURIComponent(roomName)}`,
+      );
+
+      const freshChallenge = freshChallengeResponse.data;
+      const verifier = await deriveVerifier(passphrase, freshChallenge.salt);
+      const proof = await createProof(
+        verifier,
+        roomName,
+        freshChallenge.participantId,
+        freshChallenge.challenge,
+      );
+
+      const keyProvider = new ExternalE2EEKeyProvider();
+      await keyProvider.setKey(passphrase);
+
+      const worker = new Worker(
+        new URL("livekit-client/e2ee-worker", import.meta.url),
+      );
+
+      room = new Room({
+        encryption: {
+          keyProvider,
+          worker,
+        },
+      });
+
+      await room.setE2EEEnabled(true);
+
+      const joinResponse = await axiosInstance.post(
+        `/meeting/join/${encodeURIComponent(roomName)}`,
+        {
+          challenge: freshChallenge.challenge,
+          proof,
+        },
+      );
+
+      applyJoinResponse(joinResponse.data);
+      setEncryptedRoom(room);
+      setPassphrase("");
+      setChallengeData(null);
+    } catch (err: any) {
+      if (room) await room.disconnect();
+
+      console.error(
+        "E2EE join failed:",
+        err.response?.status,
+        err.response?.data || err.message,
+      );
+
+      setE2eeError(
+        err.response?.data?.message ||
+          "Unable to verify the passphrase or join the encrypted meeting.",
+      );
+    } finally {
+      setEncryptionLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (encryptedRoom) encryptedRoom.disconnect();
+    };
+  }, [encryptedRoom]);
 
   if (loading) {
     return (
@@ -683,7 +915,7 @@ const MeetingRoom = () => {
     );
   }
 
-  if (error || !token || !serverUrl) {
+  if (error || (!token && meetingMode !== "private")) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-background text-foreground p-6">
         <p className="text-red-500">{error || "Meeting connection failed."}</p>
@@ -696,6 +928,46 @@ const MeetingRoom = () => {
       </div>
     );
   }
+
+  if (meetingMode === "private" && !encryptedRoom) {
+    return (
+      <div className="min-h-screen bg-black text-white flex items-center justify-center p-6">
+        <div className="w-full max-w-md bg-gray-900 rounded-xl p-6">
+          <h2 className="text-2xl font-bold mb-3">🔐 Encrypted Meeting</h2>
+          <p className="text-sm text-gray-300 mb-4">
+            Enter the meeting passphrase shared by the host. Every participant
+            must use the same passphrase. Share it through a separate secure
+            channel.
+          </p>
+
+          <input
+            type="password"
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            placeholder="Meeting passphrase"
+            autoComplete="off"
+            className="w-full rounded-lg p-3 bg-gray-800 border border-gray-700 text-white"
+          />
+
+          {e2eeError && (
+            <p className="text-red-400 text-sm mt-3">{e2eeError}</p>
+          )}
+
+          <button
+            onClick={enableEncryption}
+            disabled={encryptionLoading || !challengeData}
+            className="w-full mt-4 bg-blue-600 hover:bg-blue-700 rounded-lg p-3 font-semibold disabled:opacity-50"
+          >
+            {encryptionLoading
+              ? "Verifying & joining..."
+              : "Enable Encryption & Join"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!token || !serverUrl) return null;
 
   return (
     <div className="meeting-room h-screen w-full bg-black">
@@ -710,6 +982,7 @@ const MeetingRoom = () => {
       `}</style>
 
       <LiveKitRoom
+        room={meetingMode === "private" ? encryptedRoom! : undefined}
         video={true}
         audio={true}
         token={token}
@@ -721,15 +994,26 @@ const MeetingRoom = () => {
       >
         <MeetingVideoLayout />
         <RoomAudioRenderer />
+        <ConnectionStatus />
+
         {meetingStartTime !== null && (
           <MeetingDuration createdAt={meetingStartTime} />
         )}
+
+        <MeetingRecording
+          roomName={roomName as string}
+          role={role}
+          mode={meetingMode}
+        />
+
         <EmojiChat />
+
         <HostControls
           role={role}
           initialCoHostIds={coHostIds}
           initialLocked={meetingLocked}
         />
+
         <RaiseHand />
       </LiveKitRoom>
     </div>

@@ -1,10 +1,26 @@
 
 import cloudinary from "../cloudinary.js";
-
 import { extname } from "node:path";
 import { Readable } from "node:stream";
-import { randomUUID } from "node:crypto";
-import { AccessToken, RoomServiceClient, TrackType } from "livekit-server-sdk";
+import {
+  randomUUID,
+  randomBytes,
+  createHmac,
+  timingSafeEqual,
+} from "node:crypto";
+
+import {
+  AccessToken,
+  RoomServiceClient,
+  TrackType,
+} from "livekit-server-sdk";
+
+
+const createE2EEProof = (verifier, roomName, userId, challenge) => {
+  return createHmac("sha256", Buffer.from(verifier, "hex"))
+    .update(`${roomName}:${userId}:${challenge}`)
+    .digest();
+};
 const getLiveKitConfig = () => {
   const url = process.env.LIVEKIT_URL?.trim();
   const key = process.env.LIVEKIT_API_KEY?.trim();
@@ -26,6 +42,14 @@ const getLiveKitConfig = () => {
     apiSecret: secret,
     roomService,
   };
+};
+
+const getRoomMetadata = (room) => {
+  try {
+    return room?.metadata ? JSON.parse(room.metadata) : {};
+  } catch {
+    return {};
+  }
 };
 
 const createParticipantToken = async (
@@ -55,10 +79,176 @@ const createParticipantToken = async (
 
   return await token.toJwt();
 };
+const e2eeChallenges = new Map();
 
+export const setupE2EE = async (req, res) => {
+  try {
+    const config = getLiveKitConfig();
+    const { roomName, salt, verifier } = req.body;
+
+    if (
+      !roomName ||
+      typeof salt !== "string" ||
+      typeof verifier !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(verifier)
+    ) {
+      return res.status(400).json({
+        message: "Invalid encryption setup details",
+      });
+    }
+
+    const rooms = await config.roomService.listRooms([roomName]);
+
+    if (!rooms.length) {
+      return res.status(404).json({ message: "Meeting not found" });
+    }
+
+    const metadata = getRoomMetadata(rooms[0]);
+
+    if (
+      metadata.mode !== "private" ||
+      metadata.hostId !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        message: "Only the host can configure private meeting encryption",
+      });
+    }
+
+    metadata.passphraseSalt = salt;
+    metadata.passphraseVerifier = verifier;
+    metadata.e2eeSetupComplete = true;
+
+    await config.roomService.updateRoomMetadata(
+      roomName,
+      JSON.stringify(metadata)
+    );
+
+    return res.json({ message: "Encryption configured successfully" });
+  } catch (error) {
+    console.error("E2EE setup error:", error);
+    return res.status(500).json({
+      message: "Unable to configure encryption",
+    });
+  }
+};
+
+export const getE2EEChallenge = async (req, res) => {
+  try {
+    const config = getLiveKitConfig();
+    const { roomName } = req.params;
+
+    const rooms = await config.roomService.listRooms([roomName]);
+
+    if (!rooms.length) {
+      return res.status(404).json({ message: "Meeting not found" });
+    }
+
+    const metadata = getRoomMetadata(rooms[0]);
+
+    if (
+      metadata.mode !== "private" ||
+      !metadata.e2eeSetupComplete
+    ) {
+      return res.status(403).json({
+        message: "Private meeting encryption is not configured",
+      });
+    }
+
+    const challenge = randomUUID();
+    const userId = req.user._id.toString();
+
+    e2eeChallenges.set(`${roomName}:${userId}`, {
+      challenge,
+      expiresAt: Date.now() + 60000,
+    });
+
+    return res.json({
+      challenge,
+      salt: metadata.passphraseSalt,
+      participantId: userId,
+    });
+  } catch (error) {
+    console.error("E2EE challenge error:", error);
+    return res.status(500).json({
+      message: "Unable to create encryption challenge",
+    });
+  }
+};
+
+export const verifyE2EEPassphrase = async (req, res) => {
+  try {
+    const config = getLiveKitConfig();
+    const { roomName } = req.params;
+    const { challenge, proof } = req.body;
+
+    const userId = req.user._id.toString();
+    const key = `${roomName}:${userId}`;
+    const savedChallenge = e2eeChallenges.get(key);
+
+    if (
+      !savedChallenge ||
+      savedChallenge.challenge !== challenge ||
+      savedChallenge.expiresAt < Date.now()
+    ) {
+      e2eeChallenges.delete(key);
+      return res.status(401).json({
+        message: "Encryption verification expired. Try again.",
+      });
+    }
+
+    const rooms = await config.roomService.listRooms([roomName]);
+
+    if (!rooms.length) {
+      return res.status(404).json({ message: "Meeting not found" });
+    }
+
+    const metadata = getRoomMetadata(rooms[0]);
+
+    if (!metadata.passphraseVerifier) {
+      return res.status(403).json({
+        message: "Encryption has not been configured",
+      });
+    }
+
+    const expected = createE2EEProof(
+      metadata.passphraseVerifier,
+      roomName,
+      userId,
+      challenge
+    );
+
+    const received = Buffer.from(proof || "", "base64");
+
+    if (
+      received.length !== expected.length ||
+      !timingSafeEqual(received, expected)
+    ) {
+      e2eeChallenges.delete(key);
+      return res.status(401).json({
+        message: "Incorrect meeting passphrase",
+      });
+    }
+
+    e2eeChallenges.delete(key);
+
+    return res.json({ verified: true });
+  } catch (error) {
+    console.error("E2EE verification error:", error);
+    return res.status(500).json({
+      message: "Unable to verify meeting passphrase",
+    });
+  }
+};
 export const createMeeting = async (req, res) => {
   try {
     const config = getLiveKitConfig();
+    const mode = req.body?.mode || "recordable";
+
+    if (!["recordable", "private"].includes(mode)) {
+      return res.status(400).json({
+        message: "Invalid meeting mode",
+      });
+    }
 
     const roomName = `yt-${randomUUID()}`;
     const hostId = req.user._id.toString();
@@ -70,13 +260,16 @@ export const createMeeting = async (req, res) => {
       name: roomName,
       emptyTimeout: 300,
       maxParticipants: 10,
-     metadata: JSON.stringify({
-  hostId,
-  hostName: participantName,
-  coHostIds: [],
-  locked: false,
-  createdAt: Date.now(),
-}),
+      metadata: JSON.stringify({
+        hostId,
+        hostName: participantName,
+        coHostIds: [],
+        locked: false,
+        createdAt: Date.now(),
+        mode,
+        e2eeEnabled: mode === "private",
+        recordingEgressId: null,
+      }),
     });
 
     const accessToken = await createParticipantToken(
@@ -93,6 +286,8 @@ export const createMeeting = async (req, res) => {
       serverUrl: config.livekitUrl,
       host: participantName,
       role: "host",
+      mode,
+      e2eeEnabled: mode === "private",
     });
   } catch (error) {
     console.error("Create meeting error:", error);
@@ -107,11 +302,10 @@ export const joinMeeting = async (req, res) => {
   try {
     const config = getLiveKitConfig();
     const { roomName } = req.params;
+    const { challenge, proof } = req.body || {};
 
     if (!roomName || !/^yt-[a-f0-9-]{36}$/i.test(roomName)) {
-      return res.status(400).json({
-        message: "Invalid meeting ID",
-      });
+      return res.status(400).json({ message: "Invalid meeting ID" });
     }
 
     const rooms = await config.roomService.listRooms([roomName]);
@@ -122,24 +316,68 @@ export const joinMeeting = async (req, res) => {
       });
     }
 
-    const roomMetadata = rooms[0].metadata
-  ? JSON.parse(rooms[0].metadata)
-  : {};
-
-console.log("LOCK STATUS ON JOIN:", roomMetadata.locked);
-
+    const roomMetadata = getRoomMetadata(rooms[0]);
     const userId = req.user._id.toString();
+
     const role =
-  roomMetadata.hostId === userId
-    ? "host"
-    : roomMetadata.coHostIds?.includes(userId)
-      ? "cohost"
-      : "participant";
+      roomMetadata.hostId === userId
+        ? "host"
+        : roomMetadata.coHostIds?.includes(userId)
+          ? "cohost"
+          : "participant";
 
     if (roomMetadata.locked && role !== "host") {
       return res.status(403).json({
         message: "This meeting is locked",
       });
+    }
+
+    const mode = roomMetadata.mode || "recordable";
+
+    if (mode === "private") {
+      const key = `${roomName}:${userId}`;
+      const savedChallenge = e2eeChallenges.get(key);
+
+      if (
+        !roomMetadata.e2eeSetupComplete ||
+        !roomMetadata.passphraseVerifier
+      ) {
+        return res.status(403).json({
+          message: "Meeting encryption has not been configured",
+        });
+      }
+
+      if (
+        !savedChallenge ||
+        savedChallenge.challenge !== challenge ||
+        savedChallenge.expiresAt < Date.now()
+      ) {
+        e2eeChallenges.delete(key);
+        return res.status(401).json({
+          message: "Encryption verification expired. Try again.",
+        });
+      }
+
+      const expected = createE2EEProof(
+        roomMetadata.passphraseVerifier,
+        roomName,
+        userId,
+        challenge
+      );
+
+      const received = Buffer.from(proof || "", "base64");
+
+      if (
+        received.length !== expected.length ||
+        !timingSafeEqual(received, expected)
+      ) {
+        e2eeChallenges.delete(key);
+        return res.status(401).json({
+          message: "Incorrect meeting passphrase",
+        });
+      }
+
+      e2eeChallenges.delete(key);
     }
 
     const participantName =
@@ -153,16 +391,18 @@ console.log("LOCK STATUS ON JOIN:", roomMetadata.locked);
     );
 
     return res.json({
-  message: "Ready to join meeting",
-  roomName,
-  token: accessToken,
-  serverUrl: config.livekitUrl,
-  participant: participantName,
-  role,
-  coHostIds: roomMetadata.coHostIds || [],
-  locked: roomMetadata.locked || false,
-  createdAt: roomMetadata.createdAt || Date.now(),
-});
+      message: "Ready to join meeting",
+      roomName,
+      token: accessToken,
+      serverUrl: config.livekitUrl,
+      participant: participantName,
+      role,
+      coHostIds: roomMetadata.coHostIds || [],
+      locked: roomMetadata.locked || false,
+      createdAt: roomMetadata.createdAt || Date.now(),
+      mode,
+      e2eeEnabled: roomMetadata.e2eeEnabled ?? mode === "private",
+    });
   } catch (error) {
     console.error("Join meeting error:", error);
 
@@ -190,26 +430,29 @@ export const muteParticipant = async (req, res) => {
     const rooms = await config.roomService.listRooms([roomName]);
 
     if (!rooms.length) {
-      return res.status(404).json({ message: "Meeting not found" });
-    }
-
-    const metadata = rooms[0].metadata
-      ? JSON.parse(rooms[0].metadata)
-      : {};
-
-    if (
-  metadata.hostId !== req.user._id.toString() &&
-  !metadata.coHostIds?.includes(req.user._id.toString())
-) {
-      return res.status(403).json({
-        message: "Only the meeting host can mute participants",
+      return res.status(404).json({
+        message: "Meeting not found",
       });
     }
-if (participantId === metadata.hostId) {
-  return res.status(403).json({
-    message: "Co-hosts cannot mute the main host",
-  });
-}
+
+    const metadata = getRoomMetadata(rooms[0]);
+    const userId = req.user._id.toString();
+
+    if (
+      metadata.hostId !== userId &&
+      !metadata.coHostIds?.includes(userId)
+    ) {
+      return res.status(403).json({
+        message: "Only the host or a co-host can mute participants",
+      });
+    }
+
+    if (participantId === metadata.hostId) {
+      return res.status(403).json({
+        message: "The main host cannot be muted by another participant",
+      });
+    }
+
     const participants =
       await config.roomService.listParticipants(roomName);
 
@@ -223,9 +466,9 @@ if (participantId === metadata.hostId) {
       });
     }
 
-   const microphone = participant.tracks.find(
-  (track) => track.type === TrackType.AUDIO
-);
+    const microphone = participant.tracks.find(
+      (track) => track.type === TrackType.AUDIO
+    );
 
     if (!microphone) {
       return res.status(400).json({
@@ -245,6 +488,7 @@ if (participantId === metadata.hostId) {
     });
   } catch (error) {
     console.error("Mute participant error:", error);
+
     return res.status(500).json({
       message: "Unable to update participant microphone",
     });
@@ -268,32 +512,29 @@ export const removeParticipant = async (req, res) => {
     const rooms = await config.roomService.listRooms([roomName]);
 
     if (!rooms.length) {
-      return res.status(404).json({ message: "Meeting not found" });
+      return res.status(404).json({
+        message: "Meeting not found",
+      });
     }
 
-    const metadata = rooms[0].metadata
-      ? JSON.parse(rooms[0].metadata)
-      : {};
+    const metadata = getRoomMetadata(rooms[0]);
+    const userId = req.user._id.toString();
 
     if (
-  metadata.hostId !== req.user._id.toString() &&
-  !metadata.coHostIds?.includes(req.user._id.toString())
-) {
+      metadata.hostId !== userId &&
+      !metadata.coHostIds?.includes(userId)
+    ) {
       return res.status(403).json({
-        message: "Only the meeting host can remove participants",
+        message: "Only the host or a co-host can remove participants",
       });
     }
 
     if (participantId === metadata.hostId) {
-      return res.status(400).json({
-        message: "The host cannot remove themselves",
+      return res.status(403).json({
+        message: "The main host cannot be removed",
       });
     }
-if (participantId === metadata.hostId) {
-  return res.status(403).json({
-    message: "Co-hosts cannot remove the main host",
-  });
-}
+
     await config.roomService.removeParticipant(
       roomName,
       participantId
@@ -304,6 +545,7 @@ if (participantId === metadata.hostId) {
     });
   } catch (error) {
     console.error("Remove participant error:", error);
+
     return res.status(500).json({
       message: "Unable to remove participant",
     });
@@ -332,9 +574,7 @@ export const toggleMeetingLock = async (req, res) => {
       });
     }
 
-    const metadata = rooms[0].metadata
-      ? JSON.parse(rooms[0].metadata)
-      : {};
+    const metadata = getRoomMetadata(rooms[0]);
 
     if (metadata.hostId !== req.user._id.toString()) {
       return res.status(403).json({
@@ -385,9 +625,7 @@ export const toggleCoHost = async (req, res) => {
       });
     }
 
-    const metadata = rooms[0].metadata
-      ? JSON.parse(rooms[0].metadata)
-      : {};
+    const metadata = getRoomMetadata(rooms[0]);
 
     if (metadata.hostId !== req.user._id.toString()) {
       return res.status(403).json({
@@ -426,17 +664,10 @@ export const toggleCoHost = async (req, res) => {
       );
     }
 
-   await config.roomService.updateRoomMetadata(
-  roomName,
-  JSON.stringify(metadata)
-);
-
-const updatedRooms = await config.roomService.listRooms([roomName]);
-
-console.log("LOCK STATUS AFTER UPDATE:", {
-  expected: locked,
-  actual: JSON.parse(updatedRooms[0].metadata || "{}").locked,
-});
+    await config.roomService.updateRoomMetadata(
+      roomName,
+      JSON.stringify(metadata)
+    );
 
     return res.json({
       message: makeCoHost
@@ -458,24 +689,45 @@ export const uploadMeetingFile = async (req, res) => {
     const { roomName } = req.body;
 
     if (!roomName || !/^yt-[a-f0-9-]{36}$/i.test(roomName)) {
-      return res.status(400).json({ message: "Invalid meeting ID" });
+      return res.status(400).json({
+        message: "Invalid meeting ID",
+      });
     }
 
     if (!req.file) {
-      return res.status(400).json({ message: "Please select a supported file" });
+      return res.status(400).json({
+        message: "Please select a supported file",
+      });
     }
 
     const config = getLiveKitConfig();
     const rooms = await config.roomService.listRooms([roomName]);
 
     if (!rooms.length) {
-      return res.status(404).json({ message: "Meeting not found or ended" });
+      return res.status(404).json({
+        message: "Meeting not found or ended",
+      });
     }
 
-    const participants = await config.roomService.listParticipants(roomName);
+    const roomMetadata = getRoomMetadata(rooms[0]);
+
+    if (
+      roomMetadata.e2eeEnabled ||
+      roomMetadata.mode === "private"
+    ) {
+      return res.status(403).json({
+        message: "File sharing is disabled in private encrypted meetings",
+      });
+    }
+
+    const participants =
+      await config.roomService.listParticipants(roomName);
+
     const userId = req.user._id.toString();
 
-    const participant = participants.find((p) => p.identity === userId);
+    const participant = participants.find(
+      (p) => p.identity === userId
+    );
 
     if (!participant) {
       return res.status(403).json({
@@ -484,42 +736,43 @@ export const uploadMeetingFile = async (req, res) => {
     }
 
     const uploaded = await new Promise((resolve, reject) => {
-  const stream = cloudinary.uploader.upload_stream(
-    {
-      resource_type: "raw",
-      type: "upload",
-      folder: "yourtube/meeting-files",
-      public_id: `${randomUUID()}${extname(req.file.originalname).toLowerCase()}`,
-      use_filename: false,
-      unique_filename: true,
-    },
-    (error, result) => {
-      if (error) reject(error);
-      else resolve(result);
-    }
-  );
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          resource_type: "raw",
+          type: "upload",
+          folder: "yourtube/meeting-files",
+          public_id: `${randomUUID()}${extname(
+            req.file.originalname
+          ).toLowerCase()}`,
+          use_filename: false,
+          unique_filename: true,
+        },
+        (error, result) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve(result);
+          }
+        }
+      );
 
-  Readable.from(req.file.buffer).pipe(stream);
-});
-
-    const token = new AccessToken(
-      config.apiKey,
-      config.apiSecret,
-      { identity: userId, ttl: "1h" }
-    );
-
-   const fileUrl = uploaded.secure_url;
+      Readable.from(req.file.buffer).pipe(stream);
+    });
 
     return res.status(201).json({
       message: "File uploaded successfully",
       file: {
         name: req.file.originalname,
-        url: fileUrl,
+        url: uploaded.secure_url,
         publicId: uploaded.public_id,
         size: req.file.size,
         type: req.file.mimetype,
         senderId: userId,
-        senderName: participant.name || req.user.name || req.user.channelname || "Participant",
+        senderName:
+          participant.name ||
+          req.user.name ||
+          req.user.channelname ||
+          "Participant",
       },
     });
   } catch (error) {
@@ -531,3 +784,115 @@ export const uploadMeetingFile = async (req, res) => {
   }
 };
 
+
+export const uploadMeetingRecording = async (req, res) => {
+  try {
+    const { roomName } = req.body;
+
+    if (!roomName || !/^yt-[a-f0-9-]{36}$/i.test(roomName)) {
+      return res.status(400).json({
+        message: "Invalid meeting ID",
+      });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({
+        message: "Recording file is required",
+      });
+    }
+
+    const allowedTypes = new Set([
+      "video/webm",
+      "video/mp4",
+      "video/quicktime",
+    ]);
+
+    const mimeType = req.file.mimetype.split(";")[0];
+
+    if (!allowedTypes.has(mimeType)) {
+      return res.status(400).json({
+        message: "Unsupported recording format",
+      });
+    }
+
+    const config = getLiveKitConfig();
+    const rooms = await config.roomService.listRooms([roomName]);
+
+    if (!rooms.length) {
+      return res.status(404).json({
+        message: "Meeting not found or ended",
+      });
+    }
+
+    const metadata = getRoomMetadata(rooms[0]);
+
+    if (metadata.e2eeEnabled || metadata.mode === "private") {
+      return res.status(403).json({
+        message: "Recording is disabled in private meetings",
+      });
+    }
+
+    const userId = req.user._id.toString();
+
+    if (metadata.hostId !== userId) {
+      return res.status(403).json({
+        message: "Only the meeting host can upload recordings",
+      });
+    }
+
+    const participants =
+      await config.roomService.listParticipants(roomName);
+
+    const hostIsPresent = participants.some(
+      (participant) => participant.identity === userId
+    );
+
+    if (!hostIsPresent) {
+      return res.status(403).json({
+        message: "Host must be inside the meeting to upload its recording",
+      });
+    }
+
+    const extension =
+      extname(req.file.originalname).toLowerCase() || ".webm";
+
+    const uploaded = await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          resource_type: "video",
+          folder: "yourtube/meeting-recordings",
+          public_id: `${randomUUID()}${extension}`,
+          use_filename: false,
+          unique_filename: true,
+        },
+        (error, result) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve(result);
+          }
+        }
+      );
+
+      Readable.from(req.file.buffer).pipe(stream);
+    });
+
+    return res.status(201).json({
+      message: "Meeting recording uploaded successfully",
+      recording: {
+        name: req.file.originalname,
+        url: uploaded.secure_url,
+        publicId: uploaded.public_id,
+        format: uploaded.format,
+        duration: uploaded.duration || null,
+        size: uploaded.bytes,
+      },
+    });
+  } catch (error) {
+    console.error("Meeting recording upload error:", error);
+
+    return res.status(500).json({
+      message: "Unable to upload meeting recording",
+    });
+  }
+};

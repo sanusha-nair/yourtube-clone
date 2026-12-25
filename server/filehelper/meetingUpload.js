@@ -2,33 +2,23 @@
 import multer from "multer";
 
 const allowedTypes = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "application/vnd.ms-powerpoint",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "text/plain",
-  "text/csv",
-  "application/zip",
-  "application/x-zip-compressed",
+  "video/webm",
+  "video/mp4",
+  "video/quicktime",
 ]);
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 25 * 1024 * 1024,
+    fileSize: 90 * 1024 * 1024,
   },
   fileFilter: (req, file, cb) => {
-    if (allowedTypes.has(file.mimetype)) {
+    const mimeType = file.mimetype.split(";")[0];
+
+    if (allowedTypes.has(mimeType)) {
       cb(null, true);
     } else {
-      cb(new Error("This file type is not supported."));
+      cb(new Error("Only WebM and MP4 recordings are supported."));
     }
   },
 });
